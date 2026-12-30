@@ -7,7 +7,6 @@
     <title>{{pageTitle}}</title>
     <style>
         html {
-            background: {{backgroundColor}};
             height: 100%;
             overflow: hidden;
         }
@@ -22,6 +21,11 @@
             position: absolute;
             top: 15px;
             right: 15px;
+            box-sizing: border-box;
+            max-height: calc(100vh - 30px);
+            max-height: calc(100dvh - 30px);
+            max-width: calc(100vw - 30px);
+            overflow: auto;
             background: rgba(0, 20, 0, 0.85);
             border: 1px solid #00ff41;
             padding: 14px 16px;
@@ -56,44 +60,112 @@
             accent-color: #ff1a1a;
             cursor: pointer;
         }
+
+        [data-motion-toggle] {
+            background: rgba(0, 20, 0, 0.85);
+            border: 1px solid #00ff41;
+            border-radius: 6px;
+            color: #00ff41;
+            cursor: pointer;
+            font: inherit;
+            padding: 8px;
+        }
+
+        [data-motion-toggle].standalone {
+            position: absolute;
+            top: 15px;
+            right: 15px;
+            z-index: 10;
+        }
+
+        [data-canvas-status] {
+            position: absolute;
+            top: 15px;
+            left: 15px;
+            max-width: calc(100vw - 30px);
+            margin: 0;
+            padding: 8px;
+            background: #000;
+            color: #fff;
+            font-family: sans-serif;
+            z-index: 11;
+        }
     </style>
 </head>
 <body>
 {{#if showControls}}
 <div id="controls">
     <div class="control-title">The Woman in the Red Dress</div>
+    <button data-motion-toggle data-with-controls type="button">Pause animation</button>
     <label style="display: flex; align-items: center; gap: 8px;">
         <input type="checkbox" id="walkToggle" {{#if womanAllowWalking}}checked{{/if}}> Enable Walking
     </label>
-    <label>Interval (Cooldown): <span id="intervalVal">20-60s</span></label>
-    <input type="range" id="intervalSlider" min="5" max="120" value="40">
-    <label>Stay Duration: <span id="durationVal">5-12s</span></label>
-    <input type="range" id="durationSlider" min="2" max="30" value="8">
+    <label for="intervalMinSlider">Minimum interval: <span id="intervalMinVal">{{womanInterval.min}}s</span></label>
+    <input type="range" id="intervalMinSlider" min="0" max="86400" step="any" value="{{womanInterval.min}}">
+    <label for="intervalMaxSlider">Maximum interval: <span id="intervalMaxVal">{{womanInterval.max}}s</span></label>
+    <input type="range" id="intervalMaxSlider" min="0" max="86400" step="any" value="{{womanInterval.max}}">
+    <label for="durationMinSlider">Minimum duration: <span id="durationMinVal">{{womanDuration.min}}s</span></label>
+    <input type="range" id="durationMinSlider" min="0" max="86400" step="any" value="{{womanDuration.min}}">
+    <label for="durationMaxSlider">Maximum duration: <span id="durationMaxVal">{{womanDuration.max}}s</span></label>
+    <input type="range" id="durationMaxSlider" min="0" max="86400" step="any" value="{{womanDuration.max}}">
 </div>
+{{else}}
+<button data-motion-toggle class="standalone" type="button" hidden>Resume animation</button>
 {{/if}}
+<p data-canvas-status role="status" hidden>Animation unavailable: the drawing surface is unavailable.</p>
 <canvas id="{{canvasId}}"></canvas>
 <script>
     // inspired by Adam Nagy (https://dev.to/javascriptacademy)
-    const startTime = Date.now();
-
-    const canvas = document.getElementById('{{canvasId}}');
+    document.documentElement.style.backgroundColor = {{{jsonForScript backgroundColor}}};
+    const canvas = document.getElementById({{{jsonForScript canvasId}}});
     const ctx = canvas.getContext('2d');
+    const canvasStatus = document.querySelector('[data-canvas-status]');
+    let contextAvailable = Boolean(ctx);
+    canvasStatus.hidden = contextAvailable;
 
-    // making the canvas full screen
-    canvas.width = window.innerWidth;
-    canvas.height = window.innerHeight;
-
-    let chars = '{{characters}}';
-    // converting the string into an array of single characters
-    chars = chars.split('');
+    const characters = {{{jsonForScript characters}}};
+    const chars = typeof Intl.Segmenter === 'function'
+        ? Array.from(new Intl.Segmenter(undefined, { granularity: 'grapheme' }).segment(characters), (part) => part.segment)
+        : Array.from(characters);
 
     const fontSize = {{fontSize}};
-    const columns = canvas.width / fontSize; // number of columns for the rain
-    // an array of drops - one per column
     const drops = [ ];
-    // x below is the x coordinate
-    // 1 = y coordinate of the drop (same for every drop initially)
-    for (let x = 0; x < columns; x++) drops[ x ] = 1;
+    const maxCanvasDimension = 8192;
+    const maxCanvasPixels = 16777216;
+    let canvasWidth = 0;
+    let canvasHeight = 0;
+    let pixelRatio = 1;
+
+    function resizeCanvas(force = false) {
+        if (!contextAvailable) return false;
+        const width = window.innerWidth;
+        const height = window.innerHeight;
+        const ratio = Math.min(
+            window.devicePixelRatio || 1,
+            width ? maxCanvasDimension / width : Infinity,
+            height ? maxCanvasDimension / height : Infinity,
+            width && height ? Math.sqrt(maxCanvasPixels / width / height) : Infinity,
+        );
+        const backingWidth = width ? Math.min(maxCanvasDimension, Math.max(1, Math.round(width * ratio))) : 0;
+        const heightLimit = backingWidth ? Math.floor(maxCanvasPixels / backingWidth) : maxCanvasDimension;
+        const backingHeight = height ? Math.min(maxCanvasDimension, heightLimit, Math.max(1, Math.round(height * ratio))) : 0;
+        if (!force && width === canvasWidth && height === canvasHeight && ratio === pixelRatio &&
+            canvas.width === backingWidth && canvas.height === backingHeight) return false;
+        canvasWidth = width;
+        canvasHeight = height;
+        pixelRatio = ratio;
+        canvas.width = backingWidth;
+        canvas.height = backingHeight;
+        canvas.style.width = `${width}px`;
+        canvas.style.height = `${height}px`;
+        ctx.setTransform(width ? backingWidth / width : 1, 0, 0, height ? backingHeight / height : 1, 0, 0);
+        const columns = Math.ceil(width / fontSize);
+        if (drops.length > columns) drops.length = columns;
+        while (drops.length < columns) drops.push(1);
+        return true;
+    }
+
+    resizeCanvas();
 
     // tunable settings (values in seconds)
     const womanConfig = {
@@ -110,29 +182,34 @@
 
     {{#if showControls}}
     const walkToggle  = document.getElementById('walkToggle');
-    const intervalSlider = document.getElementById('intervalSlider');
-    const durationSlider = document.getElementById('durationSlider');
-    const intervalVal = document.getElementById('intervalVal');
-    const durationVal = document.getElementById('durationVal');
 
     walkToggle.addEventListener('change', (e) => {
         womanConfig.allowWalking = e.target.checked;
     });
 
-    intervalSlider.addEventListener('input', (e) => {
-        const val = parseFloat(e.target.value);
-        // sets a ±30% range around the slider's value
-        womanConfig.minInterval = Math.max(2, Math.round(val * 0.7));
-        womanConfig.maxInterval = Math.round(val * 1.3);
-        intervalVal.textContent = `${womanConfig.minInterval}-${womanConfig.maxInterval}s`;
-    });
+    function setupRangeControls(prefix, minKey, maxKey, defaultLimit) {
+        const minSlider = document.getElementById(`${prefix}MinSlider`);
+        const maxSlider = document.getElementById(`${prefix}MaxSlider`);
+        const minValue = document.getElementById(`${prefix}MinVal`);
+        const maxValue = document.getElementById(`${prefix}MaxVal`);
+        maxSlider.max = Math.max(defaultLimit, womanConfig[maxKey]);
+        minSlider.max = womanConfig[maxKey];
+        maxSlider.min = womanConfig[minKey];
 
-    durationSlider.addEventListener('input', (e) => {
-        const val = parseFloat(e.target.value);
-        womanConfig.minDuration = Math.max(1, Math.round(val * 0.7));
-        womanConfig.maxDuration = Math.round(val * 1.3);
-        durationVal.textContent = `${womanConfig.minDuration}-${womanConfig.maxDuration}s`;
-    });
+        minSlider.addEventListener('input', () => {
+            womanConfig[minKey] = Number(minSlider.value);
+            maxSlider.min = minSlider.value;
+            minValue.textContent = `${minSlider.value}s`;
+        });
+        maxSlider.addEventListener('input', () => {
+            womanConfig[maxKey] = Number(maxSlider.value);
+            minSlider.max = maxSlider.value;
+            maxValue.textContent = `${maxSlider.value}s`;
+        });
+    }
+
+    setupRangeControls('interval', 'minInterval', 'maxInterval', 120);
+    setupRangeControls('duration', 'minDuration', 'maxDuration', 30);
     {{/if}}
 
     // Woman in Red state manager
@@ -148,19 +225,20 @@
         targetX: 0,
         spawnTime: 0,
         despawnTime: 0,
-        nextSpawnTime: Date.now() + (womanConfig.initialDelay * 1000),
+        nextSpawnTime: performance.now() + (womanConfig.initialDelay * 1000),
     };
 
     // drawing the characters
-    const draw = () => {
+    const draw = (staticFrame = false) => {
+        if (!contextAvailable) return;
         // black background for the canvas, translucent background to show trail
         ctx.fillStyle = 'rgba({{backgroundRgb.r}}, {{backgroundRgb.g}}, {{backgroundRgb.b}}, {{backgroundRgb.a}})';
-        ctx.fillRect(0, 0, canvas.width, canvas.height);
+        ctx.fillRect(0, 0, canvasWidth, canvasHeight);
 
-        ctx.fillStyle = '{{textColor}}';
-        ctx.font = fontSize + 'px {{fontFamily}}';
+        ctx.fillStyle = {{{jsonForScript textColor}}};
+        ctx.font = fontSize + 'px ' + {{{jsonForScript fontFamily}}};
 
-        if (woman.enabled) updateWomanState();
+        if (woman.enabled && !staticFrame) updateWomanState();
 
         // draw the falling characters
         for (let i = 0; i < drops.length; i++) {
@@ -173,13 +251,13 @@
             if (woman.enabled && woman.active) charStyle = getSilhouetteStyle(charX, charY, woman.x, woman.y, woman.scale, woman.direction);
 
             // swap color if the letter hits the mathematical silhouette
-            if (charStyle && isInsideSilhouette(charX, charY, woman.x, woman.y, woman.scale)) {
+            if (charStyle && isInsideSilhouette(charX, charY, woman.x, woman.y, woman.scale, woman.direction)) {
                 ctx.fillStyle = charStyle.fill;
                 ctx.shadowColor = charStyle.glow;
-                ctx.shadowBlur = {{womanShadowBlur}};
+                ctx.shadowBlur = {{womanShadowBlur}} * pixelRatio;
             } else {
                 // standard Matrix green
-                ctx.fillStyle = '{{textColor}}';
+                ctx.fillStyle = {{{jsonForScript textColor}}};
                 ctx.shadowBlur = 0;
             }
 
@@ -187,10 +265,10 @@
 
             // sending the drop back to the top randomly after it has crossed the screen
             // adding a randomness to the reset to make the drops scattered on the Y axis
-            if (((drops[ i ] * fontSize) > canvas.height) && (Math.random() > 0.975)) drops[ i ] = 0;
-
-            //incrementing Y coordinate
-            drops[ i ]++;
+            if (!staticFrame) {
+                if (((drops[ i ] * fontSize) > canvasHeight) && (Math.random() > 0.975)) drops[ i ] = 0;
+                drops[ i ]++;
+            }
         }
     }
 
@@ -207,9 +285,9 @@
         if (dy < 0 || dy > 400 || dx < -110 || dx > 130) return null;
 
         const PALETTE = {
-            HAIR:  { fill: '{{womanHair.color}}', glow: 'rgba({{womanHair.glowRgb.r}}, {{womanHair.glowRgb.g}}, {{womanHair.glowRgb.b}}, {{womanHair.glowRgb.a}})' },
-            SKIN:  { fill: '{{womanSkin.color}}', glow: 'rgba({{womanSkin.glowRgb.r}}, {{womanSkin.glowRgb.g}}, {{womanSkin.glowRgb.b}}, {{womanSkin.glowRgb.a}})' },
-            DRESS: { fill: '{{womanDress.color}}', glow: 'rgba({{womanDress.glowRgb.r}}, {{womanDress.glowRgb.g}}, {{womanDress.glowRgb.b}}, {{womanDress.glowRgb.a}})' },
+            HAIR:  { fill: {{{jsonForScript womanHair.color}}}, glow: 'rgba({{womanHair.glowRgb.r}}, {{womanHair.glowRgb.g}}, {{womanHair.glowRgb.b}}, {{womanHair.glowRgb.a}})' },
+            SKIN:  { fill: {{{jsonForScript womanSkin.color}}}, glow: 'rgba({{womanSkin.glowRgb.r}}, {{womanSkin.glowRgb.g}}, {{womanSkin.glowRgb.b}}, {{womanSkin.glowRgb.a}})' },
+            DRESS: { fill: {{{jsonForScript womanDress.color}}}, glow: 'rgba({{womanDress.glowRgb.r}}, {{womanDress.glowRgb.g}}, {{womanDress.glowRgb.b}}, {{womanDress.glowRgb.a}})' },
         };
 
         // 1. HEAD & FACE
@@ -244,7 +322,7 @@
 
         // 4. THE RED DRESS
         if (dy >= 40 && dy <= 275) {
-            let bodyWidth = 22;
+            let bodyWidth;
             if (dy > 230) bodyWidth = 22 + (dy - 230) * 0.2;
             else if (dy > 140) bodyWidth = 22 + Math.sin((dy - 140) / 90 * Math.PI) * 12;
             else bodyWidth = 22 - (140 - dy) * 0.05;
@@ -262,10 +340,11 @@
      * @param {number} wx - The woman's bottom-center X coordinate
      * @param {number} wy - The woman's bottom-center Y coordinate
      * @param {number} scale - Size multiplier
+     * @param {number} direction - Horizontal facing direction
      */
-    function isInsideSilhouette(x, y, wx, wy, scale) {
+    function isInsideSilhouette(x, y, wx, wy, scale, direction = 1) {
         // Normalize coordinates to the scale for cleaner fixed-value math
-        const dx = (x - wx) / scale;
+        const dx = ((x - wx) * direction) / scale;
         const dy = (wy - y) / scale;
 
         // Fast bounding-box exit (optimizes render loop)
@@ -279,7 +358,7 @@
 
         // 2. Fitted Torso & Skirt (dy: 50 to 320)
         if (dy > 50 && dy <= 320) {
-            let bodyWidth = 22; // Narrowest point (waist)
+            let bodyWidth;
 
             if (dy > 260) {
                 // Chest and shoulders expanding upward
@@ -319,7 +398,7 @@
     }
 
     function updateWomanState() {
-        const now = Date.now();
+        const now = performance.now();
 
         if (woman.active) {
             if (now >= woman.despawnTime) {
@@ -350,7 +429,7 @@
             const stayDurationSec = womanConfig.minDuration + Math.random() * (womanConfig.maxDuration - womanConfig.minDuration);
             woman.despawnTime = now + (stayDurationSec * 1000);
 
-            woman.baseY = canvas.height * 0.65 + Math.random() * (canvas.height * 0.2);
+            woman.baseY = canvasHeight * 0.65 + Math.random() * (canvasHeight * 0.2);
             woman.y = woman.baseY;
 
             // Decide if this appearance will be a walk or a stationary pause
@@ -364,28 +443,109 @@
                 const walkDistance = (120 + Math.random() * 180) * woman.scale;
 
                 if (woman.direction === 1) {
-                    woman.startX = canvas.width * 0.15 + Math.random() * (canvas.width * 0.3);
+                    woman.startX = canvasWidth * 0.15 + Math.random() * (canvasWidth * 0.3);
                     woman.targetX = woman.startX + walkDistance;
                 } else {
-                    woman.startX = canvas.width * 0.85 - Math.random() * (canvas.width * 0.3);
+                    woman.startX = canvasWidth * 0.85 - Math.random() * (canvasWidth * 0.3);
                     woman.targetX = woman.startX - walkDistance;
                 }
                 woman.x = woman.startX;
             } else {
                 // Stationary spawn
                 woman.direction = 1;
-                woman.x = canvas.width * 0.25 + Math.random() * (canvas.width * 0.5);
+                woman.x = canvasWidth * 0.25 + Math.random() * (canvasWidth * 0.5);
             }
         }
     }
 
-    setInterval(draw, {{interval}});
+    const motionPreference = window.matchMedia('(prefers-reduced-motion: reduce)');
+    const motionToggle = document.querySelector('[data-motion-toggle]');
+    const hasControls = motionToggle.hasAttribute('data-with-controls');
+    let animationTimer = null;
+    let pausedAt = performance.now();
+    let animationRequested = !motionPreference.matches;
 
-    // handle window resizing
-    window.addEventListener('resize', () => {
-        canvas.width = window.innerWidth;
-        canvas.height = window.innerHeight;
+    function updateMotionControl() {
+        motionToggle.textContent = animationRequested ? 'Pause animation' : 'Resume animation';
+        motionToggle.hidden = !hasControls && !motionPreference.matches && animationRequested;
+        motionToggle.disabled = !contextAvailable;
+        document.querySelectorAll('#controls input').forEach((input) => { input.disabled = !contextAvailable; });
+    }
+
+    function pauseAnimation() {
+        if (animationTimer !== null) {
+            clearInterval(animationTimer);
+            animationTimer = null;
+            pausedAt = performance.now();
+            if (!document.hidden && contextAvailable) draw(true);
+        }
+    }
+
+    function resumeAnimation() {
+        if (animationTimer === null) {
+            const pauseDuration = performance.now() - pausedAt;
+            woman.nextSpawnTime += pauseDuration;
+            if (woman.active) {
+                woman.spawnTime += pauseDuration;
+                woman.despawnTime += pauseDuration;
+            }
+            animationTimer = setInterval(draw, {{interval}});
+        }
+    }
+
+    function syncAnimation() {
+        if (animationRequested && !document.hidden && contextAvailable) resumeAnimation();
+        else pauseAnimation();
+        updateMotionControl();
+    }
+
+    motionToggle.addEventListener('click', () => {
+        animationRequested = !animationRequested;
+        syncAnimation();
     });
+    motionPreference.addEventListener('change', (event) => {
+        if (event.matches) animationRequested = false;
+        syncAnimation();
+    });
+    document.addEventListener('visibilitychange', () => {
+        if (!document.hidden && contextAvailable && animationTimer === null) draw(true);
+        syncAnimation();
+    });
+    if (ctx) {
+        canvas.addEventListener('contextlost', () => {
+            contextAvailable = false;
+            canvasStatus.hidden = false;
+            syncAnimation();
+        });
+        canvas.addEventListener('contextrestored', () => {
+            contextAvailable = true;
+            canvasStatus.hidden = true;
+            resizeCanvas(true);
+            if (!document.hidden) draw(true);
+            syncAnimation();
+        });
+    }
+    syncAnimation();
+    if (!document.hidden && contextAvailable && animationTimer === null) draw(true);
+
+    function updateCanvasSize() {
+        if (resizeCanvas() && animationTimer === null && !document.hidden) draw(true);
+    }
+
+    let resolutionPreference;
+    function watchResolution() {
+        if (resolutionPreference) resolutionPreference.removeEventListener('change', onResolutionChange);
+        resolutionPreference = window.matchMedia(`(resolution: ${window.devicePixelRatio || 1}dppx)`);
+        resolutionPreference.addEventListener('change', onResolutionChange);
+    }
+
+    function onResolutionChange() {
+        updateCanvasSize();
+        watchResolution();
+    }
+
+    watchResolution();
+    window.addEventListener('resize', updateCanvasSize);
 </script>
 </body>
 </html>

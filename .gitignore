@@ -7,4 +7,6 @@ node_modules
 npm-debug.log
 
 # express-router-the-matrix
-/output
+/dist
+/.matrix-build.lock
+/.matrix-build-*/

@@ -1,22 +1,7 @@
 {
   "name": "express-router-the-matrix",
-  "version": "1.1.4",
+  "version": "2.0.0",
   "description": "Node.js Express route that returns a configurable matrix of falling letters",
-  "main": "index.js",
-  "scripts": {
-    "build": "node scripts/build.js"
-  },
-  "files": [
-    "index.js",
-    "LICENSE",
-    "README.md",
-    "lib/",
-    "scripts/"
-  ],
-  "repository": {
-    "type": "git",
-    "url": "git://github.com/aaronbean/express-router-the-matrix.git"
-  },
   "keywords": [
     "express",
     "falling",
@@ -25,18 +10,70 @@
     "route",
     "woman in red"
   ],
+  "homepage": "https://github.com/aaronbean/express-router-the-matrix#readme",
+  "bugs": {
+    "url": "https://github.com/aaronbean/express-router-the-matrix/issues"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git://github.com/aaronbean/express-router-the-matrix.git"
+  },
+  "license": "MIT",
   "author": {
     "name": "Aaron Bean",
     "email": "aaron.bean@gmail.com",
     "url": "https://darkartmailbox.com"
   },
-  "license": "MIT",
-  "bugs": {
-    "url": "https://github.com/aaronbean/express-router-the-matrix/issues"
+  "exports": {
+    ".": {
+      "import": {
+        "types": "./dist/index.d.mts",
+        "default": "./dist/index.mjs"
+      },
+      "require": {
+        "types": "./dist/index.d.ts",
+        "default": "./dist/index.js"
+      }
+    },
+    "./package.json": "./package.json"
   },
-  "homepage": "https://github.com/aaronbean/express-router-the-matrix#readme",
+  "main": "dist/index.js",
+  "types": "dist/index.d.ts",
+  "files": [
+    "dist/",
+    "CHANGELOG.md",
+    "CONTRIBUTING.md",
+    "SECURITY.md"
+  ],
+  "scripts": {
+    "build": "node scripts/build.js",
+    "lint": "eslint .",
+    "prepack": "npm run build",
+    "pretest": "npm run build",
+    "test": "node --test \"test/**/*.test.js\" \"test/**/*.test.mjs\" && tsc -p test/types/tsconfig.json && tsc -p test/types/tsconfig.no-interop.json && tsc -p test/types/tsconfig.bundler.json",
+    "pretest:browser": "npm run build",
+    "test:browser": "node --test \"test/browser/*.browser.mjs\"",
+    "test:package": "node scripts/test-package.js"
+  },
   "dependencies": {
     "handlebars": "^4.7.10",
-    "html-minifier-terser": "^7.2.0"
+    "html-minifier": "^5.8.1"
+  },
+  "devDependencies": {
+    "@eslint/js": "^10.0.1",
+    "@stylistic/eslint-plugin": "^6.1.2",
+    "@types/express": "^5.0.6",
+    "@types/node": "^22.20.8",
+    "@typescript-eslint/eslint-plugin": "^8.79.0",
+    "@typescript-eslint/parser": "^8.79.0",
+    "eslint": "^10.17.0",
+    "express": "^5.3.0",
+    "globals": "^17.15.1",
+    "parse5": "^8.1.1",
+    "playwright": "^1.66.1",
+    "typescript": "^5.9.3"
+  },
+  "engines": {
+    "node": ">=22.13"
   }
 }

@@ -1,6 +1,6 @@
 // Copyright (c) 2026 by Aaron Bean.
 
-module.exports = {
+const constants = {
     DEFAULT_ALPHA_TRANSPARENCY: 0.05,
     DEFAULT_DATA_OPTIONS: { canvasId: 'matrix', charset: 'utf-8' },
     DEFAULT_BACKGROUND_COLOR: '#000', // black
@@ -29,3 +29,5 @@ module.exports = {
     NUMBERS: '0123456789',
     TEMPLATE_NAME: 'the_matrix',
 };
+
+export default constants;
