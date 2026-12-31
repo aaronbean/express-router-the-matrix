@@ -2,6 +2,7 @@ const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const test = require('node:test');
 const { theMatrixRoute } = require('express-router-the-matrix');
+const png = require('./fixtures/silhouette-png');
 
 test('repeated options reuse output while changed options are rendered', async (t) => {
     const readFileSync = fs.readFileSync;
@@ -18,7 +19,7 @@ test('repeated options reuse output while changed options are rendered', async (
         return stringify.apply(this, args);
     });
 
-    const options = { characters: 'CACHE_SENTINEL', pageTitle: 'First' };
+    const options = { rainText: 'CACHE_SENTINEL', pageTitle: 'First' };
     const route = theMatrixRoute(options);
     let body;
     const res = {
@@ -36,9 +37,29 @@ test('repeated options reuse output while changed options are rendered', async (
     assert.equal(renders, 2);
     assert.equal(templateReads, 1);
 
-    const customRoute = theMatrixRoute({ characters: 'CACHE_SENTINEL', compile: { noEscape: false } });
+    const customRoute = theMatrixRoute({ rainText: 'CACHE_SENTINEL', compile: { noEscape: false } });
     await customRoute({ query: {} }, res);
     await customRoute({ query: {} }, res);
     assert.equal(renders, 4);
     assert.equal(templateReads, 3);
+});
+
+test('embedded PNG images do not prevent response caching', async (t) => {
+    const stringify = JSON.stringify;
+    let renders = 0;
+    t.mock.method(JSON, 'stringify', function (...args) {
+        if (args[ 0 ] === 'PNG_CACHE_SENTINEL') renders++;
+        return stringify.apply(this, args);
+    });
+    const options = { silhouetteImage: png, rainText: 'PNG_CACHE_SENTINEL' };
+    const route = theMatrixRoute(options);
+    const response = { status(code) { throw new Error(`Unexpected status ${ code }`); }, send() {} };
+    await route({ query: {} }, response);
+    await route({ query: {} }, response);
+    assert.equal(renders, 1);
+    options.pageTitle = 'Configured title';
+    await route({ query: {} }, response);
+    assert.equal(renders, 2);
+    await route({ query: { pageTitle: 'Different' } }, response);
+    assert.equal(renders, 3);
 });

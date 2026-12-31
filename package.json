@@ -1,6 +1,6 @@
 {
   "name": "express-router-the-matrix",
-  "version": "2.0.0",
+  "version": "2.1.0",
   "description": "Node.js Express route that returns a configurable matrix of falling letters",
   "keywords": [
     "express",
@@ -35,13 +35,15 @@
         "default": "./dist/index.js"
       }
     },
-    "./package.json": "./package.json"
+    "./package.json": "./package.json",
+    "./silhouette_example.png": "./dist/silhouette_example.png"
   },
   "main": "dist/index.js",
   "types": "dist/index.d.ts",
   "files": [
     "dist/",
     "CHANGELOG.md",
+    "MIGRATING.md",
     "CONTRIBUTING.md",
     "SECURITY.md"
   ],
@@ -56,8 +58,9 @@
     "test:package": "node scripts/test-package.js"
   },
   "dependencies": {
+    "@minify-html/node": "^0.18.1",
     "handlebars": "^4.7.10",
-    "html-minifier": "^5.8.1"
+    "terser": "^5.51.4"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.1",

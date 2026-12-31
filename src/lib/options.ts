@@ -1,3 +1,4 @@
+import fs from 'node:fs';
 import type { MatrixOptions } from '../types.js';
 import c from './constants.js';
 
@@ -5,61 +6,63 @@ const optionTypes: Record<string, 'string' | 'number' | 'boolean'> = {
     backgroundColor: 'string',
     bg: 'string',
     background: 'string',
-    alpha: 'number',
+    rainAlpha: 'number',
     transparency: 'number',
-    characters: 'string',
+    rainText: 'string',
     chars: 'string',
-    fontFamily: 'string',
+    addKatakanaRain: 'boolean',
+    rainFontFamily: 'string',
     font: 'string',
-    fontSize: 'number',
+    rainFontSize: 'number',
     size: 'number',
-    interval: 'number',
+    rainInterval: 'number',
     pageTitle: 'string',
     title: 'string',
-    textColor: 'string',
+    rainColor: 'string',
     color: 'string',
     womanAllowWalking: 'boolean',
-    womanCooldown: 'number',
+    silhouetteCooldown: 'number',
     cooldown: 'number',
     womanDressColor: 'string',
     womanDressGlowOpacity: 'number',
-    womanDurationMin: 'number',
-    womanDurationMax: 'number',
+    silhouetteDurationMin: 'number',
+    silhouetteDurationMax: 'number',
     womanEnabled: 'boolean',
+    silhouetteEnabled: 'boolean',
     womanHairColor: 'string',
     womanHairGlowOpacity: 'number',
-    womanIntervalMin: 'number',
-    womanIntervalMax: 'number',
-    womanShadowBlur: 'number',
-    womanShowControls: 'boolean',
+    silhouetteIntervalMin: 'number',
+    silhouetteIntervalMax: 'number',
+    silhouetteShadowBlur: 'number',
     showControls: 'boolean',
+    enableControls: 'boolean',
     womanSkinColor: 'string',
     womanSkinGlowOpacity: 'number',
 };
 
 const numericRanges = {
-    fontSize: [ 1, 512 ],
+    rainFontSize: [ 1, 512 ],
     size: [ 1, 512 ],
-    interval: [ 16, 60000 ],
-    alpha: [ 0, 1 ],
+    rainInterval: [ 16, 60000 ],
+    rainAlpha: [ 0, 1 ],
     transparency: [ 0, 1 ],
     womanDressGlowOpacity: [ 0, 1 ],
     womanHairGlowOpacity: [ 0, 1 ],
     womanSkinGlowOpacity: [ 0, 1 ],
-    womanCooldown: [ 0, 86400 ],
+    silhouetteCooldown: [ 0, 86400 ],
     cooldown: [ 0, 86400 ],
-    womanDurationMin: [ 0, 86400 ],
-    womanDurationMax: [ 0, 86400 ],
-    womanIntervalMin: [ 0, 86400 ],
-    womanIntervalMax: [ 0, 86400 ],
-    womanShadowBlur: [ 0, 512 ],
+    silhouetteDurationMin: [ 0, 86400 ],
+    silhouetteDurationMax: [ 0, 86400 ],
+    silhouetteIntervalMin: [ 0, 86400 ],
+    silhouetteIntervalMax: [ 0, 86400 ],
+    silhouetteShadowBlur: [ 0, 512 ],
 } satisfies Record<string, readonly [ number, number ]>;
 const numericPattern = /^[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:e[+-]?\d+)?$/i;
 const colorOptions = new Set([
     'backgroundColor',
     'bg',
     'background',
-    'textColor',
+    'rainColor',
     'color',
     'womanDressColor',
     'womanHairColor',
@@ -68,14 +71,13 @@ const colorOptions = new Set([
 const colorPattern = /^#(?:[0-9a-f]{3}|[0-9a-f]{6})$/i;
 const optionAliases: Record<string, string[]> = {
     backgroundColor: [ 'bg', 'background' ],
-    alpha: [ 'transparency' ],
-    characters: [ 'chars' ],
-    fontFamily: [ 'font' ],
-    fontSize: [ 'size' ],
+    rainAlpha: [ 'transparency' ],
+    rainText: [ 'chars' ],
+    rainFontFamily: [ 'font' ],
+    rainFontSize: [ 'size' ],
     pageTitle: [ 'title' ],
-    textColor: [ 'color' ],
-    womanCooldown: [ 'cooldown' ],
-    womanShowControls: [ 'showControls' ],
+    rainColor: [ 'color' ],
+    silhouetteCooldown: [ 'cooldown' ],
 };
 
 export class InvalidOptionError extends Error {}
@@ -85,7 +87,7 @@ function isNumericOption(key: string): key is keyof typeof numericRanges {
 }
 
 function isKnownOption(key: string, query: boolean): boolean {
-    return Object.prototype.hasOwnProperty.call(optionTypes, key) || (!query && (key === 'compile' || key === 'minify'));
+    return Object.prototype.hasOwnProperty.call(optionTypes, key) || (!query && (key === 'compile' || key === 'minify' || key === 'silhouetteImage'));
 }
 
 export function validateMatrixOptions(options: object, query = false): void {
@@ -95,6 +97,12 @@ export function validateMatrixOptions(options: object, query = false): void {
 
     for (const [ key, value ] of Object.entries(options)) {
         if (!isKnownOption(key, query)) throw new InvalidOptionError(`Unsupported option: ${ key }`);
+        if (key === 'silhouetteImage') {
+            if (value != null && !Buffer.isBuffer(value) && (typeof value !== 'string' || value.length === 0)) {
+                throw new InvalidOptionError('Invalid option: silhouetteImage');
+            }
+            continue;
+        }
         if (!Object.prototype.hasOwnProperty.call(optionTypes, key)) {
             if (value != null && (typeof value !== 'object' || Array.isArray(value))) {
                 throw new InvalidOptionError(`Invalid option: ${ key }`);
@@ -134,15 +142,40 @@ export function validateMatrixOptions(options: object, query = false): void {
         }
         if (!query) {
             const values = new Map(Object.entries(options));
-            const durationMin = Number(values.get('womanDurationMin') ?? c.DEFAULT_WOMAN_DURATION_MIN);
-            const durationMax = Number(values.get('womanDurationMax') ?? c.DEFAULT_WOMAN_DURATION_MAX);
-            const intervalMin = Number(values.get('womanIntervalMin') ?? c.DEFAULT_WOMAN_INTERVAL_MIN);
-            const intervalMax = Number(values.get('womanIntervalMax') ?? c.DEFAULT_WOMAN_INTERVAL_MAX);
+            const durationMin = Number(values.get('silhouetteDurationMin') ?? c.DEFAULT_SILHOUETTE_DURATION_MIN);
+            const durationMax = Number(values.get('silhouetteDurationMax') ?? c.DEFAULT_SILHOUETTE_DURATION_MAX);
+            const intervalMin = Number(values.get('silhouetteIntervalMin') ?? c.DEFAULT_SILHOUETTE_INTERVAL_MIN);
+            const intervalMax = Number(values.get('silhouetteIntervalMax') ?? c.DEFAULT_SILHOUETTE_INTERVAL_MAX);
             if (durationMin > durationMax || intervalMin > intervalMax) {
                 throw new InvalidOptionError('Timing minimum cannot exceed maximum');
             }
         }
     }
+}
+
+export function loadSilhouetteImage(image: MatrixOptions['silhouetteImage']): Buffer | null {
+    if (image == null) return null;
+    let data: Buffer;
+    if (Buffer.isBuffer(image)) {
+        data = Buffer.from(image);
+    } else {
+        try {
+            data = fs.readFileSync(image);
+        } catch (error) {
+            throw new InvalidOptionError('Unable to read PNG image', { cause: error });
+        }
+    }
+    const signature = Buffer.from([ 137, 80, 78, 71, 13, 10, 26, 10 ]);
+    if (data.length < 33 || !data.subarray(0, 8).equals(signature) ||
+        data.readUInt32BE(8) !== 13 || data.toString('ascii', 12, 16) !== 'IHDR') {
+        throw new InvalidOptionError('Image must contain PNG data');
+    }
+    const width = data.readUInt32BE(16);
+    const height = data.readUInt32BE(20);
+    if (!width || !height || width > 8192 || height > 8192 || width * height > 16777216) {
+        throw new InvalidOptionError('PNG image dimensions exceed supported limits');
+    }
+    return data;
 }
 
 export function mergeMatrixOptions(options: MatrixOptions | null, query: object): MatrixOptions {

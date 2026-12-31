@@ -1,0 +1,4 @@
+module.exports = Buffer.from(
+    'iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAYAAABytg0kAAAAF0lEQVR4nGP4z8DwnwEM/jM0MDD8/w8AK2kFfIvAcEgAAAAASUVORK5CYII=',
+    'base64',
+);

@@ -2,6 +2,32 @@
 
 Dates below are the dates of the corresponding version commits. Versions without Git tags are included where they appear in `package.json` history.
 
+## 2.1.0 - 2026-12-31
+
+- Rename rain options to `rainText`, `rainColor`, `rainAlpha`, `rainFontFamily`, `rainFontSize`, and `rainInterval`; reject old canonical names.
+- Add randomly ordered Katakana by default using `addKatakanaRain`; use `rainColor` for both Katakana and provided text.
+- Randomly position ordered rain text in the combined circular sequence, including across its boundary.
+- Regenerate each column's Katakana and text placement independently whenever it returns to the top.
+- Start falls at the circular string's beginning instead of biasing them toward `rainText` or moving that text to the top.
+- Center glyphs horizontally within their columns.
+- Add live rain-text, interval, and font-size controls that preserve paused state and silhouette timing.
+- Add matching pause/play icons to the animation button.
+- Make `showControls` a general option and add `enableControls` to permanently suppress all controls and reveal gestures.
+- Replace `html-minifier` with native `@minify-html/node` for HTML/CSS and Terser for inline JavaScript minification.
+- Remove JavaScript comments and compact inline scripts instead of retaining the native JavaScript minifier's comments and line breaks.
+- Minify the standalone HTML build with the same defaults as Express responses.
+- Always minify CSS blocks and style attributes when HTML minification is enabled, regardless of custom `minify_css` settings.
+- Change custom `minify` options to the native minifier's snake_case settings; legacy options and callbacks are no longer supported.
+- Accept a PNG file path or Buffer as a constructor-only `silhouetteImage` option, embedding its colors and transparency as a stationary rain silhouette.
+- Rename shared options from `woman*` to `silhouette*` and reject legacy names; retain woman-specific options for the predefined silhouette.
+- Give supplied PNGs precedence over the predefined woman, with walking available only for the woman.
+- Toggle controls open or closed with double-click or double-tap outside the panel.
+- Disable the predefined woman by default; enable her explicitly with `womanEnabled: true`.
+- Add a dismissible MATRIX CONTROLS panel with silhouette and woman sections shown only for enabled silhouettes.
+- Snap slider adjustments to 0.1 seconds without changing untouched configured timings.
+- Reset canvas shadows before background fades and ordinary rain characters to prevent persistent silhouette glow.
+- Distribute `silhouette_example.png` through an exported package path and use it in README examples.
+
 ## 2.0.0 - 2026-12-30
 
 - Moved source files to `src/` and build output to `dist/`; the package entry point now uses the built files.

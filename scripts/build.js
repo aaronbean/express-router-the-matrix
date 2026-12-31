@@ -117,10 +117,11 @@ async function findBuildBackups(root) {
         if (compiler.error) throw compiler.error;
         if (compiler.status !== 0) throw new Error('TypeScript compilation failed');
         await fs.copyFile(path.join(root, 'src', 'lib', 'the_matrix.hbs'), path.join(output, 'lib', 'the_matrix.hbs'));
+        await fs.copyFile(path.join(root, 'src', 'lib', 'silhouette_example.png'), path.join(output, 'silhouette_example.png'));
 
         const { buildHtml } = require(path.join(output, 'lib', 'matrix'));
         const c = require(path.join(output, 'lib', 'constants'));
-        const html = await buildHtml(c.TEMPLATE_NAME, options, options.compile, false, options.minify);
+        const html = await buildHtml(c.TEMPLATE_NAME, options, options.compile, true, options.minify);
         if (!html) throw new Error('Failed to generate matrix HTML');
         await fs.writeFile(path.join(output, 'the_matrix.html'), html, 'utf8');
 

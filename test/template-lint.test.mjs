@@ -6,7 +6,7 @@ test('template scripts are linted with original locations and browser globals', 
     const eslint = new ESLint();
     const source = [
         '<script>',
-        '    const value = {{fontSize}};',
+        '    const value = {{rainFontSize}};',
         '    {{#if showControls}}',
         '    window.alert(value);',
         '    missingIdentifier(value);',

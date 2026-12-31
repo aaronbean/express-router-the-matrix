@@ -1,7 +1,7 @@
-// Copyright (c) 2025-2026 by Aaron Bean.
+// Copyright (c) 2025-2026 by Aaron Bean. 
 
 import { buildHtml } from './lib/matrix.js';
-import { InvalidOptionError, mergeMatrixOptions, validateMatrixOptions } from './lib/options.js';
+import { InvalidOptionError, loadSilhouetteImage, mergeMatrixOptions, validateMatrixOptions } from './lib/options.js';
 import type { MatrixOptions, MatrixRequest, MatrixResponse } from './types.js';
 
 export type { MatrixOptions, MatrixRequest, MatrixResponse } from './types.js';
@@ -15,6 +15,7 @@ async function buildMatrixHtml(options: MatrixOptions | null) {
 
 export function theMatrixRoute(options: MatrixOptions | null = null) {
     if (options !== null) validateMatrixOptions(options);
+    const image = loadSilhouetteImage(options?.silhouetteImage);
     let cached: { key: string; html: string } | null = null;
     return async function (req: MatrixRequest, res: MatrixResponse): Promise<unknown> {
         try {
@@ -26,6 +27,7 @@ export function theMatrixRoute(options: MatrixOptions | null = null) {
                 return res.send('Invalid query parameters');
             }
             const requestOptions = mergeMatrixOptions(options, req.query);
+            requestOptions.silhouetteImage = image;
             try {
                 validateMatrixOptions(requestOptions);
             } catch (error) {
@@ -34,9 +36,11 @@ export function theMatrixRoute(options: MatrixOptions | null = null) {
                 res.status(400);
                 return res.send('Invalid query parameters');
             }
-            const cacheable = Object.values(requestOptions).every((value) =>
+            const cacheOptions = { ...requestOptions };
+            delete cacheOptions.silhouetteImage;
+            const cacheable = Object.values(cacheOptions).every((value) =>
                 value == null || typeof value === 'string' || typeof value === 'number' || typeof value === 'boolean');
-            const key = cacheable ? JSON.stringify(requestOptions) : null;
+            const key = cacheable ? JSON.stringify(cacheOptions) : null;
             if (key !== null && cached?.key === key) return res.send(cached.html);
             const html = await buildMatrixHtml(requestOptions);
             if (!html) throw new Error('Failed to generate matrix HTML');

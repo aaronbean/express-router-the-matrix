@@ -3,21 +3,25 @@ import test from 'node:test';
 import express from 'express';
 import { chromium } from 'playwright';
 import { theMatrixRoute } from 'express-router-the-matrix';
+import { buildHtml } from '../../dist/lib/matrix.js';
+import png from '../fixtures/silhouette-png.js';
 
 test('canvas renders and controls reflect and update configured ranges', async (t) => {
     const app = express();
     app.get('/matrix', theMatrixRoute({
-        womanShowControls: true,
+        showControls: true,
+        womanEnabled: true,
         womanAllowWalking: false,
-        womanIntervalMin: 0.5,
-        womanIntervalMax: 300.25,
-        womanDurationMin: 0,
-        womanDurationMax: 45.75,
+        silhouetteIntervalMin: 0.5,
+        silhouetteIntervalMax: 300.25,
+        silhouetteDurationMin: 0,
+        silhouetteDurationMax: 45.75,
     }));
     const server = await new Promise((resolve, reject) => {
         const listening = app.listen(0, '127.0.0.1', () => resolve(listening));
         listening.once('error', reject);
     });
+
     t.after(() => new Promise((resolve, reject) => server.close((error) => error ? reject(error) : resolve())));
     const browser = await chromium.launch();
     t.after(() => browser.close());
@@ -46,20 +50,20 @@ test('canvas renders and controls reflect and update configured ranges', async (
     assert.equal(await motionToggle.textContent(), 'Pause animation');
     assert.equal(await motionToggle.isVisible(), true);
     const mirroredColor = await page.evaluate(`(() => {
-        woman.active = true;
-        woman.x = 0;
-        woman.y = 408;
-        woman.scale = 1;
-        woman.direction = -1;
+        silhouette.active = true;
+        silhouette.x = 0;
+        silhouette.y = 408;
+        silhouette.scale = 1;
+        silhouette.direction = -1;
         drops[3] = 16;
         const fillText = ctx.fillText;
         let color;
         ctx.fillText = function (text, x, y) {
-            if (x === 48 && y === 256) color = this.fillStyle;
+            if (x === 56 && y === 256) color = this.fillStyle;
         };
         draw(true);
         ctx.fillText = fillText;
-        woman.active = false;
+        silhouette.active = false;
         return color;
     })()`);
     assert.equal(mirroredColor, '#f8ceb0');
@@ -72,39 +76,39 @@ test('canvas renders and controls reflect and update configured ranges', async (
         window.wallClockOffset = 0;
         Object.defineProperty(performance, 'now', { value: () => now() + window.motionTimeOffset });
         Date.now = () => wallClock() + window.wallClockOffset;
-        woman.active = true;
-        woman.spawnTime = performance.now();
-        woman.despawnTime = performance.now() + 60000;
-        woman.nextSpawnTime = performance.now() + 120000;
+        silhouette.active = true;
+        silhouette.spawnTime = performance.now();
+        silhouette.despawnTime = performance.now() + 60000;
+        silhouette.nextSpawnTime = performance.now() + 120000;
         drops[ 0 ] = -1000000000;
     })()`);
-    const beforeClockChange = await page.evaluate('({ active: woman.active, spawn: woman.spawnTime, despawn: woman.despawnTime, next: woman.nextSpawnTime })');
+    const beforeClockChange = await page.evaluate('({ active: silhouette.active, spawn: silhouette.spawnTime, despawn: silhouette.despawnTime, next: silhouette.nextSpawnTime })');
     for (const offset of [ 86400000, -86400000 ]) {
         await page.evaluate((value) => { window.wallClockOffset = value; }, offset);
         await page.waitForTimeout(80);
-        assert.deepEqual(await page.evaluate('({ active: woman.active, spawn: woman.spawnTime, despawn: woman.despawnTime, next: woman.nextSpawnTime })'), beforeClockChange);
+        assert.deepEqual(await page.evaluate('({ active: silhouette.active, spawn: silhouette.spawnTime, despawn: silhouette.despawnTime, next: silhouette.nextSpawnTime })'), beforeClockChange);
     }
     await motionToggle.click();
-    const beforePause = await page.evaluate('({ drop: drops[0], spawn: woman.spawnTime, despawn: woman.despawnTime, next: woman.nextSpawnTime })');
+    const beforePause = await page.evaluate('({ drop: drops[0], spawn: silhouette.spawnTime, despawn: silhouette.despawnTime, next: silhouette.nextSpawnTime })');
     await page.evaluate(() => { window.motionTimeOffset += 5000; });
     await page.waitForTimeout(120);
     assert.equal(await page.evaluate('drops[0]'), beforePause.drop);
     assert.equal(await motionToggle.textContent(), 'Resume animation');
     await motionToggle.click();
-    const afterPause = await page.evaluate('({ spawn: woman.spawnTime, despawn: woman.despawnTime, next: woman.nextSpawnTime })');
+    const afterPause = await page.evaluate('({ spawn: silhouette.spawnTime, despawn: silhouette.despawnTime, next: silhouette.nextSpawnTime })');
     for (const key of [ 'spawn', 'despawn', 'next' ]) {
         assert.ok(afterPause[ key ] - beforePause[ key ] >= 5000);
     }
     await page.waitForFunction(`drops[0] !== ${ beforePause.drop }`);
 
     await page.evaluate(() => window.setSimulatedVisibility(true));
-    const beforeHidden = await page.evaluate('({ timer: animationTimer, drop: drops[0], spawn: woman.spawnTime, despawn: woman.despawnTime, next: woman.nextSpawnTime })');
+    const beforeHidden = await page.evaluate('({ timer: animationTimer, drop: drops[0], spawn: silhouette.spawnTime, despawn: silhouette.despawnTime, next: silhouette.nextSpawnTime })');
     assert.equal(beforeHidden.timer, null);
     await page.evaluate(() => { window.motionTimeOffset += 5000; });
     await page.waitForTimeout(120);
     assert.equal(await page.evaluate('drops[0]'), beforeHidden.drop);
     await page.evaluate(() => window.setSimulatedVisibility(false));
-    const afterHidden = await page.evaluate('({ timer: animationTimer, spawn: woman.spawnTime, despawn: woman.despawnTime, next: woman.nextSpawnTime })');
+    const afterHidden = await page.evaluate('({ timer: animationTimer, spawn: silhouette.spawnTime, despawn: silhouette.despawnTime, next: silhouette.nextSpawnTime })');
     assert.notEqual(afterHidden.timer, null);
     for (const key of [ 'spawn', 'despawn', 'next' ]) {
         assert.ok(afterHidden[ key ] - beforeHidden[ key ] >= 5000);
@@ -140,8 +144,11 @@ test('canvas renders and controls reflect and update configured ranges', async (
         assert.equal(await page.locator(`#${ name }Slider`).inputValue(), value);
         assert.equal(await page.locator(`#${ name }Val`).textContent(), `${ value }s`);
     }
-    assert.equal(await page.locator('#intervalMaxSlider').getAttribute('max'), '300.25');
-    assert.equal(await page.locator('#durationMaxSlider').getAttribute('max'), '45.75');
+    assert.equal(await page.locator('#intervalMaxSlider').getAttribute('max'), '300.3');
+    assert.equal(await page.locator('#durationMaxSlider').getAttribute('max'), '45.8');
+    await page.locator('#intervalMaxSlider').focus();
+    await page.locator('#intervalMaxSlider').press('ArrowRight');
+    assert.equal(await page.locator('#intervalMaxSlider').inputValue(), '300.3');
 
     async function setSlider(name, value) {
         await page.locator(`#${ name }Slider`).evaluate((slider, next) => {
@@ -160,14 +167,14 @@ test('canvas renders and controls reflect and update configured ranges', async (
     assert.equal(await page.locator('#intervalMinSlider').getAttribute('max'), '250');
     await setSlider('durationMax', '4');
     await setSlider('durationMin', '1.25');
-    assert.equal(await page.locator('#durationMinVal').textContent(), '1.25s');
-    assert.equal(await page.locator('#durationMaxSlider').getAttribute('min'), '1.25');
+    assert.equal(await page.locator('#durationMinVal').textContent(), '1.3s');
+    assert.equal(await page.locator('#durationMaxSlider').getAttribute('min'), '1.3');
     assert.equal(await page.locator('#durationMinSlider').getAttribute('max'), '4');
     await page.locator('#walkToggle').check();
-    assert.deepEqual(await page.evaluate('({ minInterval: womanConfig.minInterval, maxInterval: womanConfig.maxInterval, minDuration: womanConfig.minDuration, maxDuration: womanConfig.maxDuration, allowWalking: womanConfig.allowWalking })'), {
+    assert.deepEqual(await page.evaluate('({ minInterval: silhouetteConfig.minInterval, maxInterval: silhouetteConfig.maxInterval, minDuration: silhouetteConfig.minDuration, maxDuration: silhouetteConfig.maxDuration, allowWalking: silhouetteConfig.allowWalking })'), {
         minInterval: 12.5,
         maxInterval: 250,
-        minDuration: 1.25,
+        minDuration: 1.3,
         maxDuration: 4,
         allowWalking: true,
     });
@@ -203,16 +210,16 @@ test('canvas renders and controls reflect and update configured ranges', async (
     assert.ok(newDrops.length > 0 && newDrops.every((value) => Number.isInteger(value) && value >= 0));
     await resize(159, 240);
 
-    await page.goto(`http://127.0.0.1:${ address.port }/matrix?womanIntervalMax=20&womanDurationMax=10`);
+    await page.goto(`http://127.0.0.1:${ address.port }/matrix?silhouetteIntervalMax=20&silhouetteDurationMax=10`);
     assert.equal(await page.locator('#intervalMaxSlider').getAttribute('max'), '120');
     assert.equal(await page.locator('#durationMaxSlider').getAttribute('max'), '30');
     assert.equal(await page.locator('#intervalMaxVal').textContent(), '20s');
     assert.equal(await page.locator('#durationMaxVal').textContent(), '10s');
-    await page.goto(`http://127.0.0.1:${ address.port }/matrix?womanEnabled=false`);
-    assert.equal(await page.locator('#controls').count(), 0);
+    await page.goto(`http://127.0.0.1:${ address.port }/matrix?womanEnabled=false&showControls=false`);
+    assert.equal(await page.locator('#controls').isVisible(), false);
     assert.equal(await motionToggle.isVisible(), false);
     await page.emulateMedia({ reducedMotion: 'reduce' });
-    await page.goto(`http://127.0.0.1:${ address.port }/matrix?womanEnabled=false`);
+    await page.goto(`http://127.0.0.1:${ address.port }/matrix?womanEnabled=false&showControls=false`);
     assert.equal(await motionToggle.isVisible(), true);
     assert.equal(await motionToggle.textContent(), 'Resume animation');
     const initialDrop = await page.evaluate('drops[0]');
@@ -238,25 +245,26 @@ test('canvas renders and controls reflect and update configured ranges', async (
     assert.equal(await motionToggle.isVisible(), false);
 
     const graphemes = [ 'A', 'e\u0301', '👩🏽‍💻', '🇺🇸' ];
-    await page.goto(`http://127.0.0.1:${ address.port }/matrix?characters=${ encodeURIComponent(graphemes.join('')) }`);
-    assert.deepEqual(await page.evaluate('chars'), graphemes);
+    await page.goto(`http://127.0.0.1:${ address.port }/matrix?addKatakanaRain=false&rainText=${ encodeURIComponent(graphemes.join('')) }`);
+    assert.deepEqual(await page.evaluate('providedChars'), graphemes);
     await page.evaluate(`(() => {
-        Math.random = () => 0.9;
+        streamPositions.fill(0);
+        drops.fill(1);
         window.renderedCharacters = [];
         const fillText = ctx.fillText.bind(ctx);
-        ctx.fillText = (text, ...args) => {
-            window.renderedCharacters.push(text);
-            fillText(text, ...args);
+        ctx.fillText = (text, x, y) => {
+            if (x === fontSize / 2) window.renderedCharacters.push(text);
+            fillText(text, x, y);
         };
     })()`);
-    await page.waitForFunction(() => window.renderedCharacters.length > 0);
-    assert.ok((await page.evaluate(() => window.renderedCharacters)).every((character) => character === '🇺🇸'));
+    await page.waitForFunction(() => window.renderedCharacters.length >= 4);
+    assert.deepEqual(await page.evaluate(() => window.renderedCharacters.slice(0, 4)), graphemes);
 
     const fallbackPage = await context.newPage();
     fallbackPage.on('pageerror', (error) => errors.push(error.message));
     await fallbackPage.addInitScript(() => { Intl.Segmenter = undefined; });
-    await fallbackPage.goto(`http://127.0.0.1:${ address.port }/matrix?characters=${ encodeURIComponent('A😀') }`);
-    assert.deepEqual(await fallbackPage.evaluate('chars'), [ 'A', '😀' ]);
+    await fallbackPage.goto(`http://127.0.0.1:${ address.port }/matrix?addKatakanaRain=false&rainText=${ encodeURIComponent('A😀') }`);
+    assert.deepEqual(await fallbackPage.evaluate('providedChars'), [ 'A', '😀' ]);
     await fallbackPage.close();
 
     const hiddenPage = await context.newPage();
@@ -293,32 +301,33 @@ test('canvas renders and controls reflect and update configured ranges', async (
     assert.ok(await highDpiPage.evaluate('ctx.getImageData(canvas.width - 1, canvas.height - 1, 1, 1).data[3] > 0'));
     assert.deepEqual(await highDpiPage.evaluate(`(() => {
         Math.random = () => 0.5;
-        woman.active = false;
-        woman.nextSpawnTime = 0;
-        womanConfig.allowWalking = false;
-        updateWomanState();
-        return { x: woman.x, y: woman.y };
+        silhouette.active = false;
+        silhouette.nextSpawnTime = 0;
+        silhouetteConfig.allowWalking = false;
+        updateSilhouetteState();
+        return { x: silhouette.x, y: silhouette.y };
     })()`), { x: 159.5, y: 225 });
     assert.equal(await highDpiPage.evaluate(`(() => {
-        woman.active = true;
-        woman.x = 0;
-        woman.y = 408;
-        woman.scale = 1;
-        woman.direction = -1;
+        silhouette.active = true;
+        silhouette.x = 0;
+        silhouette.y = 408;
+        silhouette.scale = 1;
+        silhouette.direction = -1;
         drops[3] = 16;
         const fillText = ctx.fillText;
         let blur;
         ctx.fillText = function (text, x, y) {
-            if (x === 48 && y === 256) blur = this.shadowBlur;
+            if (x === 56 && y === 256) blur = this.shadowBlur;
         };
         draw(true);
         ctx.fillText = fillText;
         return blur;
     })()`), 16);
     assert.equal(await highDpiPage.evaluate(`(() => {
-        woman.active = false;
+        silhouette.active = false;
         Math.random = () => 0.99;
         drops[0] = 20;
+        streamPositions[0] = (streams[0].textStart + providedChars.length) % cycleLength;
         draw();
         return drops[0];
     })()`), 1);
@@ -374,5 +383,392 @@ test('canvas renders and controls reflect and update configured ranges', async (
         drop: highDpiDrop,
     });
     await highDpiContext.close();
+    assert.deepEqual(errors, []);
+});
+
+test('rainText occupies random circular positions and renders centered in column order', async (t) => {
+    const browser = await chromium.launch();
+    t.after(() => browser.close());
+    const page = await browser.newPage({ reducedMotion: 'reduce' });
+    const errors = [];
+    page.on('pageerror', (error) => errors.push(error.message));
+    const text = 'A👩🏽‍💻e\u0301カ';
+    const provided = [ 'A', '👩🏽‍💻', 'e\u0301', 'カ' ];
+    for (const doMinify of [ false, true ]) for (const start of [ 0, 3, 14, 15 ]) {
+        await page.goto('about:blank');
+        await page.evaluate(({ start, total, katakanaLength }) => {
+            let calls = 0;
+            const choices = [ 0.8, 0.2, 0.6, 0.1 ];
+            Math.random = () => {
+                const call = calls++;
+                return call < katakanaLength ? choices[call % choices.length] : (start + 0.5) / total;
+            };
+        }, { start, total: provided.length * 4, katakanaLength: provided.length * 3 });
+        await page.setContent(await buildHtml('the_matrix', {
+            rainText: text,
+            rainColor: '#123456',
+        }, null, doMinify));
+        const state = await page.evaluate('({ katakana: streams[0].katakanaChars, provided: providedChars, start: streams[0].textStart })');
+        assert.equal(state.katakana.length, provided.length * 3);
+        assert.deepEqual(state.provided, provided);
+        assert.equal(state.start, start);
+        const ordered = [ ...provided, ...state.katakana ];
+        const pool = await page.evaluate(`(() => {
+            streamPositions[0] = 0;
+            drops[0] = 1;
+            const originalFillText = ctx.fillText;
+            const rendered = [];
+            ctx.fillText = function (text, x) { if (x === fontSize / 2) rendered.push(text); };
+            for (let i = 0; i < cycleLength; i++) draw();
+            ctx.fillText = originalFillText;
+            return rendered;
+        })()`);
+        assert.deepEqual(pool, [ ...ordered.slice(ordered.length - start), ...ordered.slice(0, ordered.length - start) ]);
+        assert.equal(await page.evaluate('streams[0].katakanaChars.every((character) => katakanaCharacters.includes(character))'), true);
+        const colors = await page.evaluate(`(() => {
+            const originalFillText = ctx.fillText;
+            function sample(index) {
+                streamPositions[0] = index;
+                let color;
+                ctx.fillText = function () { color = this.fillStyle; };
+                draw(true);
+                return color;
+            }
+            const start = streams[0].textStart;
+            const result = [sample((start + providedChars.length) % cycleLength),
+                sample(start), sample((start + providedChars.length - 1) % cycleLength)];
+            ctx.fillText = originalFillText;
+            return result;
+        })()`);
+        assert.deepEqual(colors, [ '#123456', '#123456', '#123456' ]);
+        const sequence = await page.evaluate(`(() => {
+            streamPositions[0] = streams[0].textStart;
+            drops.fill(1);
+            const originalFillText = ctx.fillText;
+            const rendered = [];
+            ctx.fillText = function (text, x, y) {
+                if (x === fontSize / 2) rendered.push({ text, x, y, color: this.fillStyle, alignment: this.textAlign });
+            };
+            for (let i = 0; i < providedChars.length; i++) draw();
+            ctx.fillText = originalFillText;
+            return rendered;
+        })()`);
+        assert.deepEqual(sequence.map(({ text }) => text), provided);
+        assert.deepEqual(sequence.map(({ y }) => y), [ 16, 32, 48, 64 ]);
+        assert.ok(sequence.every(({ x, alignment }) => x === 8 && alignment === 'center'));
+        assert.ok(sequence.every(({ color }) => color === '#123456'));
+        const wrapped = await page.evaluate(`(() => {
+            streamPositions[0] = streams[0].textStart;
+            drops[0] = Math.floor(canvasHeight / fontSize);
+            let position;
+            const originalFillText = ctx.fillText;
+            ctx.fillText = function (text, x, y) { if (x === fontSize / 2) position = { text, y }; };
+            draw();
+            ctx.fillText = originalFillText;
+            return position;
+        })()`);
+        const bottom = await page.evaluate('Math.floor(canvasHeight / fontSize) * fontSize');
+        assert.deepEqual(wrapped, { text: provided[ 0 ], y: bottom });
+        if (start === 14) {
+            const boundary = await page.evaluate(`(() => {
+                Math.random = () => 0.99;
+                const offscreen = Math.floor(canvasHeight / fontSize) + 2;
+                drops[0] = offscreen;
+                streamPositions[0] = cycleLength - 1;
+                draw();
+                const middle = { cursor: streamPositions[0], drop: drops[0] };
+                drops[0] = offscreen;
+                streamPositions[0] = (streams[0].textStart + providedChars.length - 1) % cycleLength;
+                draw();
+                return { middle, offscreen, end: { cursor: streamPositions[0], drop: drops[0] } };
+            })()`);
+            assert.deepEqual(boundary.middle, { cursor: 0, drop: boundary.offscreen + 1 });
+            assert.deepEqual(boundary.end, { cursor: 0, drop: 1 });
+        }
+    }
+    for (const addKatakanaRain of [ false, 'false', '0' ]) {
+        await page.goto('about:blank');
+        await page.setContent(await buildHtml('the_matrix', { rainText: text, addKatakanaRain }));
+        assert.deepEqual(await page.evaluate('providedChars'), provided);
+        assert.equal(await page.evaluate('streams.every((stream) => stream.katakanaChars.length === 0 && stream.textStart === 0)'), true);
+    }
+    await page.goto('about:blank');
+    await page.setContent(await buildHtml('the_matrix', { rainColor: '#123456' }));
+    assert.equal(await page.evaluate('providedChars.join("")'), 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789');
+    assert.equal(await page.evaluate('streams[0].katakanaChars.length'), 108);
+    assert.deepEqual(await page.evaluate(`(() => {
+        const originalFillText = ctx.fillText;
+        const colors = [];
+        ctx.fillText = function () { colors.push(this.fillStyle); };
+        streamPositions.fill(0);
+        draw(true);
+        const katakanaColor = colors[0];
+        colors.length = 0;
+        streamPositions.fill(cycleLength - 1);
+        draw(true);
+        ctx.fillText = originalFillText;
+        return [katakanaColor, colors[0]];
+    })()`), [ '#123456', '#123456' ]);
+    await page.goto('about:blank');
+    await page.evaluate('Intl.Segmenter = undefined');
+    await page.setContent(await buildHtml('the_matrix', { rainText: text }));
+    assert.equal(await page.evaluate('streams[0].katakanaChars.length'), provided.length * 3);
+    assert.deepEqual(await page.evaluate('providedChars'), Array.from(text));
+    assert.deepEqual(errors, []);
+});
+
+test('rainText can be applied live without resuming paused animation or replacing its timer', async (t) => {
+    const browser = await chromium.launch();
+    t.after(() => browser.close());
+    const page = await browser.newPage({ reducedMotion: 'reduce' });
+    const errors = [];
+    page.on('pageerror', (error) => errors.push(error.message));
+    for (const addKatakanaRain of [ false, true ]) for (const doMinify of [ false, true ]) {
+        await page.goto('about:blank');
+        await page.setContent(await buildHtml('the_matrix', {
+            rainText: 'OLD',
+            showControls: true,
+            addKatakanaRain,
+        }, null, doMinify));
+        const input = page.getByRole('textbox', { name: 'Rain text' });
+        assert.equal(await input.inputValue(), 'OLD');
+        assert.equal(await input.evaluate((element) => getComputedStyle(element).color), 'rgb(255, 26, 26)');
+        const heads = await page.evaluate('drops.slice()');
+        const text = 'N👩🏽‍💻EO';
+        await input.fill(text);
+        assert.equal(await page.evaluate('rainText'), 'OLD');
+        await input.press('Enter');
+        assert.equal(await page.evaluate('rainText'), text);
+        assert.deepEqual(await page.evaluate('providedChars'), [ 'N', '👩🏽‍💻', 'E', 'O' ]);
+        assert.equal(await page.evaluate('streams.every((stream) => stream.katakanaChars.length === katakanaLength)'), true);
+        assert.equal(await page.evaluate('katakanaLength'), addKatakanaRain ? 12 : 0);
+        assert.equal(await page.evaluate('animationTimer'), null);
+        assert.deepEqual(await page.evaluate('drops'), heads);
+        const rendered = await page.evaluate(`(() => {
+            streamPositions[0] = streams[0].textStart;
+            drops[0] = 1;
+            const originalFillText = ctx.fillText;
+            const letters = [];
+            ctx.fillText = function (text, x) { if (x === fontSize / 2) letters.push(text); };
+            for (let i = 0; i < providedChars.length; i++) draw();
+            ctx.fillText = originalFillText;
+            return letters;
+        })()`);
+        assert.deepEqual(rendered, [ 'N', '👩🏽‍💻', 'E', 'O' ]);
+        await input.fill('');
+        await page.getByRole('button', { name: 'Apply', exact: true }).click();
+        assert.equal(await input.evaluate((element) => element.validity.valueMissing), true);
+        assert.equal(await page.evaluate('rainText'), text);
+        await input.fill('RUN');
+        await page.getByRole('button', { name: 'Resume animation', exact: true }).click();
+        const timer = await page.evaluate('animationTimer');
+        await page.getByRole('button', { name: 'Apply', exact: true }).click();
+        assert.equal(await page.evaluate('rainText'), 'RUN');
+        assert.equal(await page.evaluate('katakanaLength'), addKatakanaRain ? 9 : 0);
+        assert.equal(await page.evaluate('animationTimer'), timer);
+        assert.equal(await page.locator('[data-motion-toggle]').textContent(), 'Pause animation');
+    }
+    assert.deepEqual(errors, []);
+});
+
+test('PNG silhouettes take precedence and remain stationary while preserving colors and transparency', async (t) => {
+    const browser = await chromium.launch();
+    t.after(() => browser.close());
+    const page = await browser.newPage();
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    const errors = [];
+    page.on('pageerror', (error) => errors.push(error.message));
+    const options = {
+        silhouetteImage: png,
+        showControls: true,
+        womanEnabled: false,
+        womanAllowWalking: true,
+        silhouetteCooldown: 0,
+    };
+
+    for (const doMinify of [ false, true ]) {
+        const html = await buildHtml('the_matrix', options, null, doMinify);
+        await page.goto('about:blank');
+        await page.setContent(html);
+        await page.waitForFunction('imagePixels !== null');
+        assert.deepEqual(await page.evaluate('({ width: imageWidth, height: imageHeight })'), { width: 240, height: 240 });
+        assert.equal(await page.locator('img').count(), 0);
+        assert.equal(await page.locator('.control-title').textContent(), 'MATRIX CONTROLS');
+        assert.equal(await page.locator('[data-silhouette-controls]').isVisible(), true);
+        assert.equal(await page.locator('[data-woman-controls]').count(), 0);
+        assert.equal(await page.locator('#walkToggle').count(), 0);
+        assert.deepEqual(await page.evaluate(`[
+            getImageStyle(144, 224, 200, 400, 1, 1)?.fill,
+            getImageStyle(256, 224, 200, 400, 1, 1),
+            getImageStyle(144, 336, 200, 400, 1, 1)?.fill,
+            getImageStyle(256, 336, 200, 400, 1, 1)?.fill,
+            getImageStyle(144, 224, 200, 400, 1, -1)?.fill,
+            getImageStyle(256, 224, 200, 400, 1, -1),
+            getImageStyle(0, 0, 200, 400, 1, 1)
+        ]`), [
+            'rgba(255,0,0,1)',
+            null,
+            `rgba(0,255,0,${ 128 / 255 })`,
+            'rgba(0,0,255,1)',
+            'rgba(255,0,0,1)',
+            null,
+            null,
+        ]);
+        assert.deepEqual(await page.evaluate(`(() => {
+            silhouette.active = true;
+            silhouette.x = 200;
+            silhouette.y = 400;
+            silhouette.scale = 1;
+            silhouette.direction = 1;
+            drops[9] = drops[16] = 14;
+            const fillText = ctx.fillText;
+            const colors = {};
+            ctx.fillText = function (text, x, y) {
+                if (y === 224 && (x === 152 || x === 264)) colors[x] = this.fillStyle;
+            };
+            draw(true);
+            ctx.fillText = fillText;
+            return colors;
+        })()`), { 152: '#ff0000', 264: '#00ff00' });
+        assert.deepEqual(await page.evaluate(`(() => {
+            silhouette.active = false;
+            silhouette.nextSpawnTime = 0;
+            updateSilhouetteState();
+            const appeared = silhouette.active && !silhouette.isWalking;
+            silhouette.despawnTime = 0;
+            updateSilhouetteState();
+            return { appeared, disappeared: !silhouette.active, scheduled: silhouette.nextSpawnTime > performance.now() };
+        })()`), { appeared: true, disappeared: true, scheduled: true });
+        assert.deepEqual(await page.evaluate(`(() => {
+            Math.random = () => 0;
+            silhouetteConfig.allowWalking = true;
+            silhouette.nextSpawnTime = 0;
+            updateSilhouetteState();
+            const position = { x: silhouette.x, y: silhouette.y };
+            silhouette.spawnTime = performance.now() - 1000;
+            updateSilhouetteState();
+            return {
+                walking: silhouette.isWalking,
+                direction: silhouette.direction,
+                stationary: silhouette.x === position.x && silhouette.y === position.y,
+            };
+        })()`), { walking: false, direction: 1, stationary: true });
+    }
+    assert.deepEqual(errors, []);
+
+    const corrupted = png.subarray(0, 33);
+    await page.goto('about:blank');
+    await page.setContent(await buildHtml('the_matrix', { silhouetteImage: corrupted }));
+    await page.waitForFunction(() => !document.querySelector('[data-image-status]').hidden);
+    assert.equal(await page.evaluate('silhouette.enabled'), false);
+    assert.equal(await page.locator('[data-silhouette-controls]').isVisible(), false);
+    assert.equal(await page.locator('canvas').count(), 1);
+});
+
+test('enableControls can permanently suppress all controls and gestures', async (t) => {
+    const browser = await chromium.launch();
+    t.after(() => browser.close());
+    const page = await browser.newPage({ hasTouch: true, reducedMotion: 'reduce' });
+    const errors = [];
+    page.on('pageerror', (error) => errors.push(error.message));
+    for (const enableControls of [ false, 'false', '0' ]) {
+        await page.goto('about:blank');
+        await page.setContent(await buildHtml('the_matrix', { enableControls, showControls: true }));
+        assert.equal(await page.locator('#controls').isVisible(), false);
+        assert.equal(await page.locator('[data-motion-toggle]').isVisible(), false);
+        await page.mouse.dblclick(10, 180);
+        await page.touchscreen.tap(10, 180);
+        await page.touchscreen.tap(10, 180);
+        assert.equal(await page.locator('#controls').isVisible(), false);
+        assert.equal(await page.locator('[data-motion-toggle]').isVisible(), false);
+        assert.equal(await page.evaluate('animationTimer'), null);
+    }
+    assert.deepEqual(errors, []);
+});
+
+test('matrix controls can be dismissed and reopened by double-click or double-tap', async (t) => {
+    const browser = await chromium.launch();
+    t.after(() => browser.close());
+    const page = await browser.newPage({ hasTouch: true, reducedMotion: 'reduce' });
+    const errors = [];
+    page.on('pageerror', (error) => errors.push(error.message));
+    for (const options of [ {}, { womanEnabled: true }, { silhouetteImage: png, womanEnabled: true } ]) {
+        const html = await buildHtml('the_matrix', { ...options, showControls: false });
+        await page.goto('about:blank');
+        await page.setContent(html);
+        assert.equal(await page.locator('#controls').isVisible(), false);
+        await page.locator('[data-motion-toggle]').dispatchEvent('dblclick');
+        assert.equal(await page.locator('#controls').isVisible(), false);
+        await page.mouse.click(10, 120);
+        assert.equal(await page.locator('#controls').isVisible(), false);
+        await page.mouse.dblclick(10, 120);
+        assert.equal(await page.locator('#controls').isVisible(), true);
+        assert.equal(await page.locator('#controls [data-motion-toggle]').count(), 1);
+        await page.getByRole('textbox', { name: 'Rain text' }).dispatchEvent('dblclick');
+        assert.equal(await page.locator('#controls').isVisible(), true);
+        const showsWoman = options.womanEnabled === true && !options.silhouetteImage;
+        const showsSilhouette = !!options.silhouetteImage || showsWoman;
+        assert.equal(await page.locator('.control-title').textContent(), 'MATRIX CONTROLS');
+        assert.equal(await page.locator('[data-silhouette-controls]').count(), showsSilhouette ? 1 : 0);
+        assert.equal(await page.locator('[data-woman-controls]').count(), showsWoman ? 1 : 0);
+        assert.equal(await page.locator('#walkToggle').count(), showsWoman ? 1 : 0);
+        if (showsSilhouette) {
+            await page.locator('#intervalMinSlider').evaluate((input) => {
+                input.value = '3';
+                input.dispatchEvent(new Event('input', { bubbles: true }));
+            });
+            assert.equal(await page.evaluate('silhouetteConfig.minInterval'), 3);
+        }
+        const panelBounds = await page.locator('#controls').boundingBox();
+        const closeBounds = await page.getByRole('button', { name: 'Close matrix controls' }).boundingBox();
+        assert.ok(closeBounds.x > panelBounds.x + panelBounds.width / 2);
+        assert.ok(closeBounds.y < panelBounds.y + 40);
+        await page.getByRole('button', { name: 'Close matrix controls' }).click();
+        assert.equal(await page.locator('#controls').isVisible(), false);
+        assert.equal(await page.locator('#controls [data-motion-toggle]').count(), 0);
+        assert.equal(await page.locator('[data-motion-toggle]').isVisible(), true);
+        assert.equal(await page.evaluate('animationRequested'), false);
+        await page.mouse.dblclick(10, 120);
+        assert.equal(await page.locator('#controls').isVisible(), true);
+        if (showsSilhouette) assert.equal(await page.locator('#intervalMinSlider').inputValue(), '3');
+        await page.mouse.dblclick(10, 120);
+        assert.equal(await page.locator('#controls').isVisible(), false);
+        assert.equal(await page.evaluate('animationRequested'), false);
+        await page.mouse.dblclick(10, 120);
+        assert.equal(await page.locator('#controls').isVisible(), true);
+
+        await page.goto('about:blank');
+        await page.setContent(html);
+        await page.touchscreen.tap(10, 120);
+        assert.equal(await page.locator('#controls').isVisible(), false);
+        await page.touchscreen.tap(300, 120);
+        assert.equal(await page.locator('#controls').isVisible(), false);
+        await page.touchscreen.tap(10, 120);
+        assert.equal(await page.locator('#controls').isVisible(), false);
+        await page.touchscreen.tap(10, 120);
+        assert.equal(await page.locator('#controls').isVisible(), true);
+        await page.locator('canvas').dispatchEvent('dblclick', { clientX: 10, clientY: 120 });
+        assert.equal(await page.locator('#controls').isVisible(), true);
+        await page.touchscreen.tap(10, 120);
+        await page.touchscreen.tap(10, 120);
+        assert.equal(await page.locator('#controls').isVisible(), false);
+        assert.equal(await page.evaluate('animationRequested'), false);
+        await page.touchscreen.tap(10, 120);
+        await page.touchscreen.tap(10, 120);
+        assert.equal(await page.locator('#controls').isVisible(), true);
+    }
+    await page.locator('[data-motion-toggle]').click();
+    await page.emulateMedia({ reducedMotion: 'no-preference' });
+    await page.waitForFunction('!motionPreference.matches && animationTimer !== null');
+    const timer = await page.evaluate('animationTimer');
+    await page.getByRole('button', { name: 'Close matrix controls' }).click();
+    assert.equal(await page.evaluate('animationTimer'), timer);
+    assert.equal(await page.locator('[data-motion-toggle]').isVisible(), false);
+    assert.equal(await page.evaluate('document.activeElement === canvas'), true);
+    await page.mouse.dblclick(10, 120);
+    assert.equal(await page.locator('#controls [data-motion-toggle]').isVisible(), true);
+    await page.mouse.dblclick(10, 120);
+    assert.equal(await page.locator('#controls').isVisible(), false);
+    assert.equal(await page.evaluate('animationTimer'), timer);
     assert.deepEqual(errors, []);
 });

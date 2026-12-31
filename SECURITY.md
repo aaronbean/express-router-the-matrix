@@ -8,4 +8,4 @@ Include the affected version, a description of the issue, steps to reproduce it,
 
 ## Known dependency advisories
 
-As of 2026-12-30, `npm audit --omit=dev` reports five affected packages through `html-minifier` and `svgo`, including two high-severity findings. The current `svgo` release requires affected major versions of `css-select` and `css-what`; no compatible upstream fix is available. Dependabot tracks dependency updates. Check `npm audit` for current details.
+As of 2026-12-31, `npm audit --omit=dev` reports no known advisories after replacing `html-minifier` with `@minify-html/node` and Terser. npm audit does not assess the native binary's embedded dependencies. Dependabot tracks dependency updates. Check `npm audit` for current details.

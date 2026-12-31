@@ -22,7 +22,7 @@ test('ESM and CommonJS entry points work with Express', async () => {
         const response = await fetch(`http://127.0.0.1:${ address.port }/matrix`);
         assert.equal(response.status, 200);
         assert.match(await response.text(), /<title>ESM Matrix<\/title>/);
-        const invalid = await fetch(`http://127.0.0.1:${ address.port }/matrix?fontSize=0`);
+        const invalid = await fetch(`http://127.0.0.1:${ address.port }/matrix?rainFontSize=0`);
         assert.equal(invalid.status, 400);
         assert.equal(await invalid.text(), 'Invalid query parameters');
     } finally {

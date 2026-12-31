@@ -19,7 +19,7 @@ function createFixture(t) {
     return fixture;
 }
 
-test('build validates arguments and preserves output on failure', (t) => {
+test('build validates arguments and preserves output on failure', async (t) => {
     const fixture = createFixture(t);
     fs.mkdirSync(path.join(fixture, 'dist', 'old'), { recursive: true });
     fs.writeFileSync(path.join(fixture, 'dist', 'old', 'stale.js'), 'stale');
@@ -37,7 +37,23 @@ test('build validates arguments and preserves output on failure', (t) => {
     assert.ok(fs.existsSync(path.join(fixture, 'dist', 'index.js')));
     assert.ok(fs.existsSync(path.join(fixture, 'dist', 'index.mjs')));
     assert.ok(fs.existsSync(path.join(fixture, 'dist', 'lib', 'the_matrix.hbs')));
-    assert.match(fs.readFileSync(path.join(fixture, 'dist', 'the_matrix.html'), 'utf8'), /<title>Fresh Build<\/title>/);
+    assert.deepEqual(
+        fs.readFileSync(path.join(fixture, 'dist', 'silhouette_example.png')),
+        fs.readFileSync(path.join(fixture, 'src', 'lib', 'silhouette_example.png')),
+    );
+    const standalone = fs.readFileSync(path.join(fixture, 'dist', 'the_matrix.html'), 'utf8');
+    assert.match(standalone, /<title>Fresh Build<\/title>/);
+    assert.doesNotMatch(standalone, /[\r\n]/);
+    const { buildHtml } = require(path.join(fixture, 'dist', 'lib', 'matrix'));
+    assert.equal(standalone, await buildHtml('the_matrix', { pageTitle: 'Fresh Build' }));
+    assert.ok(standalone.length < (await buildHtml('the_matrix', { pageTitle: 'Fresh Build' }, null, false)).length);
+    const { theMatrixRoute } = require(path.join(fixture, 'dist', 'index'));
+    let served;
+    await theMatrixRoute({ pageTitle: 'Fresh Build' })({ query: {} }, {
+        status(code) { assert.fail(`Unexpected status: ${ code }`); },
+        send(html) { served = html; },
+    });
+    assert.equal(standalone, served);
 
     const equalsBuild = runBuild([ '--pageTitle=--Example' ]);
     assert.equal(equalsBuild.status, 0, equalsBuild.stderr || equalsBuild.stdout);
@@ -46,7 +62,7 @@ test('build validates arguments and preserves output on failure', (t) => {
 
     for (const [ args, message ] of [
         [ [ '--pageTitle' ], /Missing value for --pageTitle/ ],
-        [ [ '--pageTitle', '--fontSize', '8' ], /Missing value for --pageTitle/ ],
+        [ [ '--pageTitle', '--rainFontSize', '8' ], /Missing value for --pageTitle/ ],
         [ [ '--pageTitle=' ], /Missing value for --pageTitle/ ],
         [ [ 'unexpected' ], /Unexpected argument/ ],
         [ [ '--pageTitle', 'one', '--pageTitle=two' ], /Repeated option/ ],

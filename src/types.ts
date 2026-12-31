@@ -1,5 +1,5 @@
 import type Handlebars = require('handlebars');
-import type { MinifierOptions } from 'html-minifier' with { 'resolution-mode': 'import' };
+import type { minify } from '@minify-html/node';
 
 type NumericOption = number | string;
 type BooleanOption = boolean | string;
@@ -8,38 +8,41 @@ export interface MatrixOptions {
     backgroundColor?: string;
     bg?: string;
     background?: string;
-    alpha?: NumericOption;
+    rainAlpha?: NumericOption;
     transparency?: NumericOption;
-    characters?: string;
+    rainText?: string;
     chars?: string;
-    fontFamily?: string;
+    addKatakanaRain?: BooleanOption;
+    rainFontFamily?: string;
     font?: string;
-    fontSize?: NumericOption;
+    rainFontSize?: NumericOption;
     size?: NumericOption;
-    interval?: NumericOption;
+    rainInterval?: NumericOption;
     pageTitle?: string;
     title?: string;
-    textColor?: string;
+    rainColor?: string;
     color?: string;
+    showControls?: BooleanOption;
+    enableControls?: BooleanOption;
+    silhouetteImage?: string | Buffer | null;
+    silhouetteEnabled?: BooleanOption;
     womanAllowWalking?: BooleanOption;
-    womanCooldown?: NumericOption;
+    silhouetteCooldown?: NumericOption;
     cooldown?: NumericOption;
     womanDressColor?: string;
     womanDressGlowOpacity?: NumericOption;
-    womanDurationMin?: NumericOption;
-    womanDurationMax?: NumericOption;
+    silhouetteDurationMin?: NumericOption;
+    silhouetteDurationMax?: NumericOption;
     womanEnabled?: BooleanOption;
     womanHairColor?: string;
     womanHairGlowOpacity?: NumericOption;
-    womanIntervalMin?: NumericOption;
-    womanIntervalMax?: NumericOption;
-    womanShadowBlur?: NumericOption;
-    womanShowControls?: BooleanOption;
-    showControls?: BooleanOption;
+    silhouetteIntervalMin?: NumericOption;
+    silhouetteIntervalMax?: NumericOption;
+    silhouetteShadowBlur?: NumericOption;
     womanSkinColor?: string;
     womanSkinGlowOpacity?: NumericOption;
     compile?: Parameters<typeof Handlebars.compile>[1] | null;
-    minify?: MinifierOptions | null;
+    minify?: Parameters<typeof minify>[1] | null;
 }
 
 export interface MatrixRequest {

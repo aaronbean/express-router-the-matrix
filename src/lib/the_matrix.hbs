@@ -9,6 +9,7 @@
         html {
             height: 100%;
             overflow: hidden;
+            touch-action: manipulation;
         }
 
         body {
@@ -39,6 +40,10 @@
             z-index: 10;
         }
 
+        #controls[hidden], .control-section[hidden] {
+            display: none;
+        }
+
         .control-title {
             font-size: 13px;
             font-weight: bold;
@@ -46,9 +51,37 @@
             text-shadow: 0 0 8px rgba(255, 0, 0, 0.7);
             text-transform: uppercase;
             letter-spacing: 0.5px;
-            border-bottom: 1px solid rgba(0, 255, 65, 0.3);
-            padding-bottom: 6px;
-            margin-bottom: 2px;
+        }
+
+        .control-header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 12px;
+        }
+
+        [data-close-controls] {
+            background: none;
+            border: none;
+            color: #ff1a1a;
+            cursor: pointer;
+            font: inherit;
+            font-size: 20px;
+            line-height: 1;
+            padding: 0;
+            text-align: right;
+            width: 28px;
+            height: 28px;
+            flex-shrink: 0;
+        }
+
+        .control-section {
+            border: 1px solid rgba(0, 255, 65, 0.3);
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+            margin: 0;
+            padding: 8px;
         }
 
         #controls input[type="range"] {
@@ -61,7 +94,7 @@
             cursor: pointer;
         }
 
-        [data-motion-toggle] {
+        [data-motion-toggle], #rainTextForm button {
             background: rgba(0, 20, 0, 0.85);
             border: 1px solid #00ff41;
             border-radius: 6px;
@@ -78,7 +111,30 @@
             z-index: 10;
         }
 
-        [data-canvas-status] {
+        [data-motion-toggle] svg {
+            fill: currentColor;
+            margin-right: 6px;
+            vertical-align: -3px;
+        }
+
+        #rainTextForm {
+            display: flex;
+            gap: 6px;
+        }
+
+        #rainTextInput {
+            flex: 1;
+            min-width: 0;
+            width: 0;
+            background: #000;
+            border: 1px solid #00ff41;
+            border-radius: 6px;
+            color: #ff1a1a;
+            font: inherit;
+            padding: 8px;
+        }
+
+        [data-canvas-status], [data-image-status] {
             position: absolute;
             top: 15px;
             left: 15px;
@@ -93,27 +149,53 @@
     </style>
 </head>
 <body>
-{{#if showControls}}
-<div id="controls">
-    <div class="control-title">The Woman in the Red Dress</div>
-    <button data-motion-toggle data-with-controls type="button">Pause animation</button>
+<div id="controls" {{#unless showControls}}hidden{{/unless}}>
+    <div class="control-header">
+        <div class="control-title">MATRIX CONTROLS</div>
+        <button data-close-controls type="button" aria-label="Close matrix controls" title="Close matrix controls">&times;</button>
+    </div>
+    {{#if showControls}}
+    <button data-motion-toggle data-with-controls type="button"><svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path data-motion-icon d="M6 4h4v16H6zM14 4h4v16h-4z"/></svg><span data-motion-label>Pause animation</span></button>
+    {{/if}}
+    <label for="rainTextInput">Rain text</label>
+    <form id="rainTextForm">
+        <input type="text" id="rainTextInput" value="{{rainText}}" required autocomplete="off">
+        <button id="rainTextApply" type="submit">Apply</button>
+    </form>
+    <label for="rainIntervalSlider">Rain interval: <span id="rainIntervalVal">{{rainInterval}}ms</span></label>
+    <input type="range" id="rainIntervalSlider" min="16" max="60000" step="any" value="{{rainInterval}}">
+    <label for="rainFontSizeSlider">Rain font size: <span id="rainFontSizeVal">{{rainFontSize}}px</span></label>
+    <input type="range" id="rainFontSizeSlider" min="1" max="512" step="any" value="{{rainFontSize}}">
+    {{#if silhouetteEnabled}}
+    <fieldset class="control-section" data-silhouette-controls>
+    <legend>SILHOUETTE</legend>
+    <label for="intervalMinSlider">Minimum interval: <span id="intervalMinVal">{{silhouetteInterval.min}}s</span></label>
+    <input type="range" id="intervalMinSlider" min="0" max="86400" step="any" value="{{silhouetteInterval.min}}">
+    <label for="intervalMaxSlider">Maximum interval: <span id="intervalMaxVal">{{silhouetteInterval.max}}s</span></label>
+    <input type="range" id="intervalMaxSlider" min="0" max="86400" step="any" value="{{silhouetteInterval.max}}">
+    <label for="durationMinSlider">Minimum duration: <span id="durationMinVal">{{silhouetteDuration.min}}s</span></label>
+    <input type="range" id="durationMinSlider" min="0" max="86400" step="any" value="{{silhouetteDuration.min}}">
+    <label for="durationMaxSlider">Maximum duration: <span id="durationMaxVal">{{silhouetteDuration.max}}s</span></label>
+    <input type="range" id="durationMaxSlider" min="0" max="86400" step="any" value="{{silhouetteDuration.max}}">
+    </fieldset>
+    {{/if}}
+    {{#if womanEnabled}}
+    <fieldset class="control-section" data-woman-controls>
+    <legend>THE WOMAN IN THE RED DRESS</legend>
     <label style="display: flex; align-items: center; gap: 8px;">
         <input type="checkbox" id="walkToggle" {{#if womanAllowWalking}}checked{{/if}}> Enable Walking
     </label>
-    <label for="intervalMinSlider">Minimum interval: <span id="intervalMinVal">{{womanInterval.min}}s</span></label>
-    <input type="range" id="intervalMinSlider" min="0" max="86400" step="any" value="{{womanInterval.min}}">
-    <label for="intervalMaxSlider">Maximum interval: <span id="intervalMaxVal">{{womanInterval.max}}s</span></label>
-    <input type="range" id="intervalMaxSlider" min="0" max="86400" step="any" value="{{womanInterval.max}}">
-    <label for="durationMinSlider">Minimum duration: <span id="durationMinVal">{{womanDuration.min}}s</span></label>
-    <input type="range" id="durationMinSlider" min="0" max="86400" step="any" value="{{womanDuration.min}}">
-    <label for="durationMaxSlider">Maximum duration: <span id="durationMaxVal">{{womanDuration.max}}s</span></label>
-    <input type="range" id="durationMaxSlider" min="0" max="86400" step="any" value="{{womanDuration.max}}">
+    </fieldset>
+    {{/if}}
 </div>
-{{else}}
-<button data-motion-toggle class="standalone" type="button" hidden>Resume animation</button>
-{{/if}}
+{{#unless showControls}}
+<button data-motion-toggle class="standalone" type="button" hidden><svg width="16" height="16" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path data-motion-icon d="M7 4v16l13-8z"/></svg><span data-motion-label>Resume animation</span></button>
+{{/unless}}
 <p data-canvas-status role="status" hidden>Animation unavailable: the drawing surface is unavailable.</p>
-<canvas id="{{canvasId}}"></canvas>
+{{#if imageDataUrl}}
+<p data-image-status role="status" hidden>Custom image unavailable: the PNG could not be decoded.</p>
+{{/if}}
+<canvas id="{{canvasId}}" tabindex="-1"></canvas>
 <script>
     // inspired by Adam Nagy (https://dev.to/javascriptacademy)
     document.documentElement.style.backgroundColor = {{{jsonForScript backgroundColor}}};
@@ -123,15 +205,37 @@
     let contextAvailable = Boolean(ctx);
     canvasStatus.hidden = contextAvailable;
 
-    const characters = {{{jsonForScript characters}}};
-    const chars = typeof Intl.Segmenter === 'function'
-        ? Array.from(new Intl.Segmenter(undefined, { granularity: 'grapheme' }).segment(characters), (part) => part.segment)
-        : Array.from(characters);
+    let rainText = {{{jsonForScript rainText}}};
+    const katakanaCharacters = {{{jsonForScript katakanaCharacters}}};
+    let providedChars;
+    let katakanaLength;
+    let cycleLength;
 
-    const fontSize = {{fontSize}};
+    function setRainText(text, configuredKatakanaLength) {
+        rainText = text;
+        providedChars = typeof Intl.Segmenter === 'function'
+            ? Array.from(new Intl.Segmenter(undefined, { granularity: 'grapheme' }).segment(text), (part) => part.segment)
+            : Array.from(text);
+        katakanaLength = configuredKatakanaLength === undefined
+            ? (katakanaCharacters ? providedChars.length * 3 : 0) : configuredKatakanaLength;
+        cycleLength = providedChars.length + katakanaLength;
+    }
+
+    function createStream() {
+        const katakanaChars = Array.from({ length: katakanaLength }, () =>
+            katakanaCharacters[ Math.floor(Math.random() * katakanaCharacters.length) ]);
+        return { katakanaChars, textStart: katakanaLength ? Math.floor(Math.random() * cycleLength) : 0 };
+    }
+
+    setRainText(rainText, {{katakanaLength}});
+
+    let fontSize = {{rainFontSize}};
     const drops = [ ];
+    const streamPositions = [ ];
+    const streams = [ ];
     const maxCanvasDimension = 8192;
     const maxCanvasPixels = 16777216;
+    const imageEnabled = {{imageEnabled}};
     let canvasWidth = 0;
     let canvasHeight = 0;
     let pixelRatio = 1;
@@ -161,61 +265,88 @@
         ctx.setTransform(width ? backingWidth / width : 1, 0, 0, height ? backingHeight / height : 1, 0, 0);
         const columns = Math.ceil(width / fontSize);
         if (drops.length > columns) drops.length = columns;
-        while (drops.length < columns) drops.push(1);
+        if (streamPositions.length > columns) streamPositions.length = columns;
+        if (streams.length > columns) streams.length = columns;
+        while (drops.length < columns) {
+            drops.push(1);
+            const stream = createStream();
+            streams.push(stream);
+            streamPositions.push(0);
+        }
         return true;
     }
 
     resizeCanvas();
 
     // tunable settings (values in seconds)
-    const womanConfig = {
-        initialDelay: {{womanCooldown}}, // minimum seconds before the first appearance
-        minInterval: {{womanInterval.min}}, // minimum seconds between appearances
-        maxInterval: {{womanInterval.max}}, // maximum seconds between appearances
-        minDuration: {{womanDuration.min}}, // minimum seconds she stays visible
-        maxDuration: {{womanDuration.max}}, // maximum seconds she stays visible
+    const silhouetteConfig = {
+        initialDelay: {{silhouetteCooldown}}, // minimum seconds before the first appearance
+        minInterval: {{silhouetteInterval.min}}, // minimum seconds between appearances
+        maxInterval: {{silhouetteInterval.max}}, // maximum seconds between appearances
+        minDuration: {{silhouetteDuration.min}}, // minimum seconds she stays visible
+        maxDuration: {{silhouetteDuration.max}}, // maximum seconds she stays visible
         allowWalking: {{womanAllowWalking}}, // toggle: true = walks, false = stationary
         walkChance: 0.7, // 70% chance to walk when spawned (if allowWalking is true)
         stepBobHeight: 4, // subtle pixel bounce per step
         stepCadence: 2.5 // steps per second
     };
 
-    {{#if showControls}}
+    {{#if womanEnabled}}
     const walkToggle  = document.getElementById('walkToggle');
 
     walkToggle.addEventListener('change', (e) => {
-        womanConfig.allowWalking = e.target.checked;
+        silhouetteConfig.allowWalking = e.target.checked;
     });
+    {{/if}}
 
     function setupRangeControls(prefix, minKey, maxKey, defaultLimit) {
         const minSlider = document.getElementById(`${prefix}MinSlider`);
         const maxSlider = document.getElementById(`${prefix}MaxSlider`);
         const minValue = document.getElementById(`${prefix}MinVal`);
         const maxValue = document.getElementById(`${prefix}MaxVal`);
-        maxSlider.max = Math.max(defaultLimit, womanConfig[maxKey]);
-        minSlider.max = womanConfig[maxKey];
-        maxSlider.min = womanConfig[minKey];
+        maxSlider.max = Math.ceil(Math.max(defaultLimit, silhouetteConfig[maxKey]) * 10) / 10;
+        minSlider.max = silhouetteConfig[maxKey];
+        maxSlider.min = silhouetteConfig[minKey];
 
         minSlider.addEventListener('input', () => {
-            womanConfig[minKey] = Number(minSlider.value);
+            minSlider.value = Math.min(Math.round(Number(minSlider.value) * 10) / 10, Math.floor(silhouetteConfig[maxKey] * 10) / 10);
+            silhouetteConfig[minKey] = Number(minSlider.value);
             maxSlider.min = minSlider.value;
             minValue.textContent = `${minSlider.value}s`;
         });
         maxSlider.addEventListener('input', () => {
-            womanConfig[maxKey] = Number(maxSlider.value);
+            maxSlider.value = Math.max(Math.round(Number(maxSlider.value) * 10) / 10, Math.ceil(silhouetteConfig[minKey] * 10) / 10);
+            silhouetteConfig[maxKey] = Number(maxSlider.value);
             minSlider.max = maxSlider.value;
             maxValue.textContent = `${maxSlider.value}s`;
         });
+        for (const slider of [ minSlider, maxSlider ]) {
+            setupSliderKeys(slider, 10);
+        }
     }
 
+    // Native step rounding would change precise configured values before the user edits them.
+    function setupSliderKeys(slider, scale) {
+        slider.addEventListener('keydown', (event) => {
+            let value;
+            if (event.key === 'ArrowRight' || event.key === 'ArrowUp') value = (Math.floor(Number(slider.value) * scale) + 1) / scale;
+            else if (event.key === 'ArrowLeft' || event.key === 'ArrowDown') value = (Math.ceil(Number(slider.value) * scale) - 1) / scale;
+            else return;
+            event.preventDefault();
+            slider.value = value;
+            slider.dispatchEvent(new Event('input', { bubbles: true }));
+        });
+    }
+
+    {{#if silhouetteEnabled}}
     setupRangeControls('interval', 'minInterval', 'maxInterval', 120);
     setupRangeControls('duration', 'minDuration', 'maxDuration', 30);
     {{/if}}
 
-    // Woman in Red state manager
-    let woman = {
+    // Silhouette state manager
+    let silhouette = {
         active: false,
-        enabled: {{womanEnabled}},
+        enabled: {{silhouetteEnabled}},
         x: 0,
         y: 0,
         scale: 1.8,
@@ -225,53 +356,115 @@
         targetX: 0,
         spawnTime: 0,
         despawnTime: 0,
-        nextSpawnTime: performance.now() + (womanConfig.initialDelay * 1000),
+        nextSpawnTime: performance.now() + (silhouetteConfig.initialDelay * 1000),
     };
+
+    {{#if imageDataUrl}}
+    let imagePixels = null;
+    let imageWidth = 0;
+    let imageHeight = 0;
+    const silhouetteImage = new Image();
+
+    function reportImageError(error) {
+        console.error('Unable to decode custom PNG silhouette', error);
+        document.querySelector('[data-image-status]').hidden = false;
+        silhouette.enabled = false;
+        updateMotionControl();
+    }
+
+    silhouetteImage.onload = () => {
+        try {
+            const imageCanvas = document.createElement('canvas');
+            const ratio = Math.min(240 / silhouetteImage.naturalWidth, 400 / silhouetteImage.naturalHeight);
+            imageWidth = Math.max(1, Math.round(silhouetteImage.naturalWidth * ratio));
+            imageHeight = Math.max(1, Math.round(silhouetteImage.naturalHeight * ratio));
+            imageCanvas.width = imageWidth;
+            imageCanvas.height = imageHeight;
+            const imageContext = imageCanvas.getContext('2d');
+            if (!imageContext) throw new Error('Image sampling canvas unavailable');
+            imageContext.imageSmoothingEnabled = false;
+            imageContext.drawImage(silhouetteImage, 0, 0, imageWidth, imageHeight);
+            imagePixels = imageContext.getImageData(0, 0, imageWidth, imageHeight).data;
+            silhouette.nextSpawnTime = (animationTimer === null ? pausedAt : performance.now()) + silhouetteConfig.initialDelay * 1000;
+            if (!document.hidden && contextAvailable && animationTimer === null) draw(true);
+        } catch (error) {
+            reportImageError(error);
+        }
+    };
+    silhouetteImage.onerror = reportImageError;
+    silhouetteImage.src = {{{jsonForScript imageDataUrl}}};
+
+    function getImageStyle(x, y, wx, wy, scale) {
+        if (!imagePixels) return null;
+        const px = Math.floor((x - wx) / scale + imageWidth / 2);
+        const py = Math.floor((y - wy) / scale + imageHeight);
+        if (px < 0 || px >= imageWidth || py < 0 || py >= imageHeight) return null;
+        const index = (py * imageWidth + px) * 4;
+        const alpha = imagePixels[index + 3] / 255;
+        if (alpha === 0) return null;
+        const color = `rgba(${imagePixels[index]},${imagePixels[index + 1]},${imagePixels[index + 2]},${alpha})`;
+        return { fill: color, glow: color };
+    }
+    {{/if}}
 
     // drawing the characters
     const draw = (staticFrame = false) => {
         if (!contextAvailable) return;
-        // black background for the canvas, translucent background to show trail
+        if (silhouette.enabled && !staticFrame) updateSilhouetteState();
+        ctx.shadowBlur = 0;
+        ctx.shadowColor = 'transparent';
         ctx.fillStyle = 'rgba({{backgroundRgb.r}}, {{backgroundRgb.g}}, {{backgroundRgb.b}}, {{backgroundRgb.a}})';
         ctx.fillRect(0, 0, canvasWidth, canvasHeight);
-
-        ctx.fillStyle = {{{jsonForScript textColor}}};
-        ctx.font = fontSize + 'px ' + {{{jsonForScript fontFamily}}};
-
-        if (woman.enabled && !staticFrame) updateWomanState();
+        ctx.font = fontSize + 'px ' + {{{jsonForScript rainFontFamily}}};
+        ctx.textAlign = 'center';
 
         // draw the falling characters
         for (let i = 0; i < drops.length; i++) {
-            // a random character to print
-            const text = chars[ (Math.floor(Math.random() * chars.length)) ];
-            const charX = i * fontSize;
+            const stream = streams[i];
+            const characterIndex = streamPositions[i];
+            const textPosition = (characterIndex - stream.textStart + cycleLength) % cycleLength;
+            const text = textPosition < providedChars.length
+                ? providedChars[textPosition] : stream.katakanaChars[textPosition - providedChars.length];
+            const charX = (i + 0.5) * fontSize;
             const charY = drops[ i ] * fontSize;
             let charStyle = null;
 
-            if (woman.enabled && woman.active) charStyle = getSilhouetteStyle(charX, charY, woman.x, woman.y, woman.scale, woman.direction);
-
-            // swap color if the letter hits the mathematical silhouette
-            if (charStyle && isInsideSilhouette(charX, charY, woman.x, woman.y, woman.scale, woman.direction)) {
-                ctx.fillStyle = charStyle.fill;
-                ctx.shadowColor = charStyle.glow;
-                ctx.shadowBlur = {{womanShadowBlur}} * pixelRatio;
-            } else {
-                // standard Matrix green
-                ctx.fillStyle = {{{jsonForScript textColor}}};
-                ctx.shadowBlur = 0;
+            if (silhouette.enabled && silhouette.active) {
+                charStyle = imageEnabled
+                    ? getImageStyle(charX, charY, silhouette.x, silhouette.y, silhouette.scale)
+                    : getSilhouetteStyle(charX, charY, silhouette.x, silhouette.y, silhouette.scale, silhouette.direction);
             }
 
+            if (charStyle && (imageEnabled || isInsideSilhouette(charX, charY, silhouette.x, silhouette.y, silhouette.scale, silhouette.direction))) {
+                ctx.fillStyle = charStyle.fill;
+                ctx.shadowColor = charStyle.glow;
+                ctx.shadowBlur = {{silhouetteShadowBlur}} * pixelRatio;
+            } else {
+                ctx.fillStyle = {{{jsonForScript rainColor}}};
+                ctx.shadowBlur = 0;
+                ctx.shadowColor = 'transparent';
+            }
             ctx.fillText(text, charX, charY);
 
             // sending the drop back to the top randomly after it has crossed the screen
             // adding a randomness to the reset to make the drops scattered on the Y axis
             if (!staticFrame) {
-                if (((drops[ i ] * fontSize) > canvasHeight) && (Math.random() > 0.975)) drops[ i ] = 0;
+                // Do not wrap a column halfway through its readable text.
+                if (drops[i] * fontSize > canvasHeight &&
+                    textPosition >= providedChars.length - 1 &&
+                    Math.random() > 0.975) {
+                    drops[i] = 0;
+                    streams[i] = createStream();
+                    streamPositions[i] = 0;
+                } else {
+                    streamPositions[i] = (characterIndex + 1) % cycleLength;
+                }
                 drops[ i ]++;
             }
         }
     }
 
+    {{#unless imageDataUrl}}
     /**
      * Maps coordinates to specific colors (hair, skin, dress).
      * Returns a style object if inside the figure, or null if outside.
@@ -337,8 +530,8 @@
      * Mathematical hit-testing mapped to the specific Woman in Red photo.
      * @param {number} x - The letter's X coordinate
      * @param {number} y - The letter's Y coordinate
-     * @param {number} wx - The woman's bottom-center X coordinate
-     * @param {number} wy - The woman's bottom-center Y coordinate
+     * @param {number} wx - The silhouette's bottom-center X coordinate
+     * @param {number} wy - The silhouette's bottom-center Y coordinate
      * @param {number} scale - Size multiplier
      * @param {number} direction - Horizontal facing direction
      */
@@ -396,80 +589,140 @@
 
         return false;
     }
+    {{/unless}}
 
-    function updateWomanState() {
+    function updateSilhouetteState() {
+        {{#if imageDataUrl}}
+        if (!imagePixels) return;
+        {{/if}}
         const now = performance.now();
 
-        if (woman.active) {
-            if (now >= woman.despawnTime) {
-                woman.active = false;
-                const cooldownSec = womanConfig.minInterval + Math.random() * (womanConfig.maxInterval - womanConfig.minInterval);
-                woman.nextSpawnTime = now + (cooldownSec * 1000);
+        if (silhouette.active) {
+            if (now >= silhouette.despawnTime) {
+                silhouette.active = false;
+                const cooldownSec = silhouetteConfig.minInterval + Math.random() * (silhouetteConfig.maxInterval - silhouetteConfig.minInterval);
+                silhouette.nextSpawnTime = now + (cooldownSec * 1000);
                 return;
             }
 
             // Handle walking movement
-            if (woman.isWalking) {
-                const totalDuration = woman.despawnTime - woman.spawnTime;
-                const elapsed = now - woman.spawnTime;
+            if (silhouette.isWalking && !imageEnabled) {
+                const totalDuration = silhouette.despawnTime - silhouette.spawnTime;
+                const elapsed = now - silhouette.spawnTime;
                 const progress = Math.min(1, elapsed / totalDuration);
 
                 // Linear horizontal progress from startX to targetX
-                woman.x = woman.startX + (woman.targetX - woman.startX) * progress;
+                silhouette.x = silhouette.startX + (silhouette.targetX - silhouette.startX) * progress;
 
                 // Rhythmic step bounce: subtle upward arch on every half-stride
-                const stepPhase = (elapsed / 1000) * womanConfig.stepCadence * Math.PI;
-                woman.y = woman.baseY - Math.abs(Math.sin(stepPhase)) * womanConfig.stepBobHeight;
+                const stepPhase = (elapsed / 1000) * silhouetteConfig.stepCadence * Math.PI;
+                silhouette.y = silhouette.baseY - Math.abs(Math.sin(stepPhase)) * silhouetteConfig.stepBobHeight;
             }
         }
-        else if (now >= woman.nextSpawnTime) {
-            woman.active = true;
-            woman.spawnTime = now;
+        else if (now >= silhouette.nextSpawnTime) {
+            silhouette.active = true;
+            silhouette.spawnTime = now;
 
-            const stayDurationSec = womanConfig.minDuration + Math.random() * (womanConfig.maxDuration - womanConfig.minDuration);
-            woman.despawnTime = now + (stayDurationSec * 1000);
+            const stayDurationSec = silhouetteConfig.minDuration + Math.random() * (silhouetteConfig.maxDuration - silhouetteConfig.minDuration);
+            silhouette.despawnTime = now + (stayDurationSec * 1000);
 
-            woman.baseY = canvasHeight * 0.65 + Math.random() * (canvasHeight * 0.2);
-            woman.y = woman.baseY;
+            silhouette.baseY = canvasHeight * 0.65 + Math.random() * (canvasHeight * 0.2);
+            silhouette.y = silhouette.baseY;
 
             // Decide if this appearance will be a walk or a stationary pause
-            woman.isWalking = womanConfig.allowWalking && (Math.random() < womanConfig.walkChance);
+            silhouette.isWalking = !imageEnabled && silhouetteConfig.allowWalking && (Math.random() < silhouetteConfig.walkChance);
 
-            if (woman.isWalking) {
+            if (silhouette.isWalking) {
                 // Pick walking direction: 1 (moving right) or -1 (moving left)
-                woman.direction = Math.random() > 0.5 ? 1 : -1;
+                silhouette.direction = Math.random() > 0.5 ? 1 : -1;
 
                 // Calculate a comfortable walking stride distance across the duration
-                const walkDistance = (120 + Math.random() * 180) * woman.scale;
+                const walkDistance = (120 + Math.random() * 180) * silhouette.scale;
 
-                if (woman.direction === 1) {
-                    woman.startX = canvasWidth * 0.15 + Math.random() * (canvasWidth * 0.3);
-                    woman.targetX = woman.startX + walkDistance;
+                if (silhouette.direction === 1) {
+                    silhouette.startX = canvasWidth * 0.15 + Math.random() * (canvasWidth * 0.3);
+                    silhouette.targetX = silhouette.startX + walkDistance;
                 } else {
-                    woman.startX = canvasWidth * 0.85 - Math.random() * (canvasWidth * 0.3);
-                    woman.targetX = woman.startX - walkDistance;
+                    silhouette.startX = canvasWidth * 0.85 - Math.random() * (canvasWidth * 0.3);
+                    silhouette.targetX = silhouette.startX - walkDistance;
                 }
-                woman.x = woman.startX;
+                silhouette.x = silhouette.startX;
             } else {
                 // Stationary spawn
-                woman.direction = 1;
-                woman.x = canvasWidth * 0.25 + Math.random() * (canvasWidth * 0.5);
+                silhouette.direction = 1;
+                silhouette.x = canvasWidth * 0.25 + Math.random() * (canvasWidth * 0.5);
             }
         }
     }
 
     const motionPreference = window.matchMedia('(prefers-reduced-motion: reduce)');
     const motionToggle = document.querySelector('[data-motion-toggle]');
-    const hasControls = motionToggle.hasAttribute('data-with-controls');
+    const motionIcon = document.querySelector('[data-motion-icon]');
+    const motionLabel = document.querySelector('[data-motion-label]');
+    const controls = document.getElementById('controls');
+    const enableControls = {{enableControls}};
+    let hasControls = {{showControls}};
     let animationTimer = null;
     let pausedAt = performance.now();
     let animationRequested = !motionPreference.matches;
+    const rainTextForm = document.getElementById('rainTextForm');
+    const rainTextInput = document.getElementById('rainTextInput');
+    const rainTextApply = document.getElementById('rainTextApply');
+    rainTextForm.addEventListener('submit', (event) => {
+        event.preventDefault();
+        if (!rainTextForm.reportValidity() || rainTextInput.value === rainText) return;
+        setRainText(rainTextInput.value);
+        for (let i = 0; i < streams.length; i++) {
+            streams[i] = createStream();
+            streamPositions[i] = 0;
+        }
+        if (!document.hidden && contextAvailable) draw(true);
+    });
+    let rainInterval = {{rainInterval}};
+    const rainIntervalSlider = document.getElementById('rainIntervalSlider');
+    const rainIntervalValue = document.getElementById('rainIntervalVal');
+    rainIntervalSlider.max = Math.ceil(Math.max(1000, rainInterval));
+    setupSliderKeys(rainIntervalSlider, 1);
+    rainIntervalSlider.addEventListener('input', () => {
+        rainIntervalSlider.value = Math.round(Number(rainIntervalSlider.value));
+        const nextInterval = Number(rainIntervalSlider.value);
+        rainIntervalValue.textContent = `${nextInterval}ms`;
+        if (nextInterval === rainInterval) return;
+        rainInterval = nextInterval;
+        if (animationTimer !== null) {
+            clearInterval(animationTimer);
+            animationTimer = setInterval(draw, rainInterval);
+        }
+    });
+    const rainFontSizeSlider = document.getElementById('rainFontSizeSlider');
+    const rainFontSizeValue = document.getElementById('rainFontSizeVal');
+    setupSliderKeys(rainFontSizeSlider, 1);
+    rainFontSizeSlider.addEventListener('input', () => {
+        rainFontSizeSlider.value = Math.round(Number(rainFontSizeSlider.value));
+        const nextSize = Number(rainFontSizeSlider.value);
+        rainFontSizeValue.textContent = `${nextSize}px`;
+        if (nextSize === fontSize) return;
+        for (let i = 0; i < drops.length; i++) drops[i] *= fontSize / nextSize;
+        fontSize = nextSize;
+        resizeCanvas(true);
+        if (!document.hidden) draw(true);
+    });
 
     function updateMotionControl() {
-        motionToggle.textContent = animationRequested ? 'Pause animation' : 'Resume animation';
-        motionToggle.hidden = !hasControls && !motionPreference.matches && animationRequested;
-        motionToggle.disabled = !contextAvailable;
-        document.querySelectorAll('#controls input').forEach((input) => { input.disabled = !contextAvailable; });
+        motionLabel.textContent = animationRequested ? 'Pause animation' : 'Resume animation';
+        motionIcon.setAttribute('d', animationRequested ? 'M6 4h4v16H6zM14 4h4v16h-4z' : 'M7 4v16l13-8z');
+        motionToggle.hidden = !enableControls || (!hasControls && !motionPreference.matches && animationRequested);
+        motionToggle.disabled = !contextAvailable || !enableControls;
+        rainTextInput.disabled = !contextAvailable || !enableControls;
+        rainTextApply.disabled = !contextAvailable || !enableControls;
+        rainIntervalSlider.disabled = !contextAvailable || !enableControls;
+        rainFontSizeSlider.disabled = !contextAvailable || !enableControls;
+        document.querySelectorAll('[data-silhouette-controls] input, [data-woman-controls] input').forEach((input) => {
+            input.disabled = !contextAvailable || !silhouette.enabled || !enableControls;
+        });
+        document.querySelectorAll('[data-silhouette-controls], [data-woman-controls]').forEach((section) => {
+            section.hidden = !silhouette.enabled;
+        });
     }
 
     function pauseAnimation() {
@@ -484,12 +737,12 @@
     function resumeAnimation() {
         if (animationTimer === null) {
             const pauseDuration = performance.now() - pausedAt;
-            woman.nextSpawnTime += pauseDuration;
-            if (woman.active) {
-                woman.spawnTime += pauseDuration;
-                woman.despawnTime += pauseDuration;
+            silhouette.nextSpawnTime += pauseDuration;
+            if (silhouette.active) {
+                silhouette.spawnTime += pauseDuration;
+                silhouette.despawnTime += pauseDuration;
             }
-            animationTimer = setInterval(draw, {{interval}});
+            animationTimer = setInterval(draw, rainInterval);
         }
     }
 
@@ -503,6 +756,63 @@
         animationRequested = !animationRequested;
         syncAnimation();
     });
+    function isControlTarget(event) {
+        return event.target instanceof Element && event.target.closest('#controls, button, input, label, a');
+    }
+
+    let lastTap = null;
+    let lastTouchToggle = null;
+
+    function toggleControls(event) {
+        if (!enableControls || isControlTarget(event)) return;
+        if (hasControls) {
+            dismissControls();
+            return;
+        }
+        controls.hidden = false;
+        controls.querySelector('.control-header').after(motionToggle);
+        motionToggle.classList.remove('standalone');
+        hasControls = true;
+        updateMotionControl();
+    }
+
+    if (enableControls) document.addEventListener('dblclick', (event) => {
+        if (lastTouchToggle && performance.now() - lastTouchToggle.time <= 300 &&
+            Math.hypot(event.clientX - lastTouchToggle.x, event.clientY - lastTouchToggle.y) <= 24) return;
+        toggleControls(event);
+    });
+
+    function dismissControls() {
+        controls.hidden = true;
+        document.body.append(motionToggle);
+        motionToggle.classList.add('standalone');
+        hasControls = false;
+        lastTap = null;
+        updateMotionControl();
+        if (motionToggle.hidden || motionToggle.disabled) canvas.focus({ preventScroll: true });
+        else motionToggle.focus();
+    }
+    document.querySelector('[data-close-controls]').addEventListener('click', dismissControls);
+    if (enableControls) document.addEventListener('pointerup', (event) => {
+        if (event.pointerType !== 'touch') {
+            lastTap = null;
+            lastTouchToggle = null;
+            return;
+        }
+        if (!event.isPrimary || isControlTarget(event)) {
+            lastTap = null;
+            return;
+        }
+        const now = performance.now();
+        if (lastTap && now - lastTap.time <= 300 &&
+            Math.hypot(event.clientX - lastTap.x, event.clientY - lastTap.y) <= 24) {
+            toggleControls(event);
+            lastTouchToggle = { time: now, x: event.clientX, y: event.clientY };
+            lastTap = null;
+        } else {
+            lastTap = { time: now, x: event.clientX, y: event.clientY };
+        }
+    }, { passive: true });
     motionPreference.addEventListener('change', (event) => {
         if (event.matches) animationRequested = false;
         syncAnimation();
@@ -521,7 +831,7 @@
             contextAvailable = true;
             canvasStatus.hidden = true;
             resizeCanvas(true);
-            if (!document.hidden) draw(true);
+            if (!document.hidden && contextAvailable) draw(true);
             syncAnimation();
         });
     }
